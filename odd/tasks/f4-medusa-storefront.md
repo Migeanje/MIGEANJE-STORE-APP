@@ -18,9 +18,9 @@ Delivery: one slice at a time, branch from `main` → PR → the owner merges wi
 
 ## Tasks
 
-- [ ] T1 (S1–S3) Medusa client, configuration and price conversion. Route: inline.
-- [ ] T2 (S1–S3) Products without a price (Apple line, ADR 0007): domain, views and UI. Route: inline.
-- [ ] T3 (S1–S3) Standard product, category and brand mapping. Route: inline.
+- [x] T1 (S1–S3) Medusa client, configuration and price conversion. Route: inline. Commit 19ca750.
+- [x] T2 (S1–S3) Products without a price (Apple line, ADR 0007): domain, views and UI. Route: inline. Commit 5b18f35.
+- [x] T3 (S1–S3) Standard product, category and brand mapping. Route: inline. Commit 5f2bf7f.
 - [ ] T4 (S1–S3) Catalog repository, composition root, caching, live check. BLOCKED: `coord/requests/catalog-read-routes` (Engram #855) and the owner's `MEDUSA_*` variables.
 - [ ] T5 (S4) Cart. Depends on availability (#855); server limits in #856.
 - [ ] T6 (S5) Account, email verification, favorites. The address book needs `GET /store/ubigeo` (#857).
@@ -35,3 +35,6 @@ Delivery: one slice at a time, branch from `main` → PR → the owner merges wi
 - L3. No `product-listings` request: the adapter will load the whole published catalog and reuse the F1 filters, sort and accent-insensitive search (contract map, alternative of P2).
 - L4. `fetch` instead of the JS SDK (contract map P1 lists it as the alternative): slice 3 must read Medusa's `Set-Cookie`, and every answer is validated with Zod anyway.
 - L5. The seed stores no product images, so the adapter falls back to the category silhouettes. Medusa options have a title and no key, so the key is derived from the title.
+- L6. T1–T3 written test-first against the installed Medusa code, NOT against live answers (no publishable key yet). To confirm in T4: the order of a product's options, `variant_rank` in the store answer, and `calculated_price` of a variant without a price.
+- L7. Real product photos need two things before the mapper can use them: a size (Medusa stores none) and an allowed host in `next.config.ts`. Until then every product shows its category silhouette.
+- L8. Checks at c366dc3 plus T3: lint, typecheck, 2,190 tests and `pnpm build` (mock) pass. `pnpm build-storybook` not run yet. Risk: item 3 (shared UI props `price` now accept null; existing callers unchanged).
