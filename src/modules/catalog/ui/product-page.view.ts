@@ -18,7 +18,11 @@ import type {
 } from "@/shared/ui/organisms/variant-selector";
 import { backorderNote, blockedOptionLabel } from "./catalog-copy";
 import { productHref } from "./catalog-url";
-import { availabilityLabel } from "./product-card-view";
+import {
+  availabilityLabel,
+  type PriceProps,
+  toPriceProps,
+} from "./product-card-view";
 import { toSpecListItems } from "./spec-format";
 
 /**
@@ -40,7 +44,10 @@ const SCHEMA_AVAILABILITY = {
   unavailable: "https://schema.org/OutOfStock",
 } as const satisfies Record<AvailabilityStatus, string>;
 
-/** schema.org `Product` with one `Offer` for the selected variant. */
+/**
+ * schema.org `Product` with one `Offer` for the selected variant; no offer
+ * when the variant has no price.
+ */
 export type ProductJsonLd = {
   "@context": "https://schema.org";
   "@type": "Product";
@@ -51,7 +58,7 @@ export type ProductJsonLd = {
   category: string;
   image: string[];
   brand: { "@type": "Brand"; name: string };
-  offers: {
+  offers?: {
     "@type": "Offer";
     /** Soles as a plain decimal, e.g. "189.90". */
     price: string;
@@ -64,7 +71,8 @@ export type ProductJsonLd = {
 export type ProductPageView = {
   variant: Variant;
   optionGroups: VariantOptionGroup[];
-  price: { amount: number; compareAt?: number };
+  /** Null for a variant without a price. */
+  price: PriceProps | null;
   availability: { status: AvailabilityStatus; label: string };
   purchase: ProductPurchase;
   specs: Spec[];
@@ -142,22 +150,24 @@ export function buildProductPageView(
     category: category.name,
     image: product.images.map(({ src }) => src),
     brand: { "@type": "Brand", name: product.brand.name },
-    offers: {
-      "@type": "Offer",
-      price: toDecimalAmount(variant.price),
-      priceCurrency: "PEN",
-      availability: SCHEMA_AVAILABILITY[variant.availability.status],
-      itemCondition: "https://schema.org/NewCondition",
-    },
+    ...(variant.price !== undefined && {
+      offers: {
+        "@type": "Offer",
+        price: toDecimalAmount(variant.price),
+        priceCurrency: "PEN",
+        availability: SCHEMA_AVAILABILITY[variant.availability.status],
+        itemCondition: "https://schema.org/NewCondition",
+      },
+    }),
   };
 
   return {
     variant,
     optionGroups,
     price:
-      variant.compareAt === undefined
-        ? { amount: variant.price }
-        : { amount: variant.price, compareAt: variant.compareAt },
+      variant.price === undefined
+        ? null
+        : toPriceProps(variant.price, variant.compareAt),
     availability: {
       status: variant.availability.status,
       label: availabilityLabel(variant.availability),

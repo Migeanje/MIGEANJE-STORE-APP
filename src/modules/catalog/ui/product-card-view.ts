@@ -4,6 +4,7 @@ import {
   type ResolvedSpec,
   resolveSpecs,
 } from "@/modules/catalog/domain/category";
+import type { Money } from "@/modules/catalog/domain/money";
 import {
   type Product,
   productAvailability,
@@ -30,6 +31,13 @@ export function availabilityLabel(availability: Availability): string {
     case "unavailable":
       return "Agotado";
   }
+}
+
+/** The `price` prop of the shared components, in céntimos. */
+export type PriceProps = { amount: Money; compareAt?: Money };
+
+export function toPriceProps(amount: Money, compareAt?: Money): PriceProps {
+  return compareAt === undefined ? { amount } : { amount, compareAt };
 }
 
 function specTag({ kind, value, unit }: ResolvedSpec): string | null {
@@ -83,10 +91,7 @@ export function toProductCardProps(
     brand: product.brand.name,
     name: product.name,
     specs: productCardSpecs(product, category),
-    price:
-      price.compareAt === undefined
-        ? { amount: price.from }
-        : { amount: price.from, compareAt: price.compareAt },
+    price: price && toPriceProps(price.from, price.compareAt),
     availability: {
       status: availability.status,
       label: availabilityLabel(availability),

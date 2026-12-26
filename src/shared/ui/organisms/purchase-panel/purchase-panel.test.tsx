@@ -71,3 +71,18 @@ describe("PurchasePanel", () => {
     await expectNoAxeViolations(container);
   });
 });
+
+describe("PurchasePanel without a price", () => {
+  it("shows the availability and no amount", async () => {
+    const { container } = render(
+      <PurchasePanel
+        price={null}
+        availability={{ status: "unavailable", label: "Agotado" }}
+      />,
+    );
+
+    expect(container).not.toHaveTextContent("S/");
+    expect(screen.getByText("Agotado")).toBeInTheDocument();
+    await expectNoAxeViolations(container);
+  });
+});

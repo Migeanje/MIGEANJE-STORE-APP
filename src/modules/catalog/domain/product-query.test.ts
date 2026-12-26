@@ -1,7 +1,9 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import {
+  buildProduct,
   buildTestCatalog,
+  buildVariant,
   CHARGERS,
 } from "@/modules/catalog/testing/catalog-builders";
 import { computeFacets } from "./facets";
@@ -355,5 +357,32 @@ describe("paginate", () => {
     expect(paginate(items, { page: 1, pageSize: 0 }).pageSize).toBe(1);
     expect(paginate(items, { page: 1, pageSize: 2.7 }).pageSize).toBe(2);
     expect(paginate(items, { page: 1, pageSize: 500 }).pageSize).toBe(100);
+  });
+});
+
+describe("sortProducts with products without a price", () => {
+  it("puts them last in both directions", () => {
+    const unpriced = buildProduct({
+      slug: "sin-precio",
+      variants: [
+        buildVariant({
+          price: undefined,
+          availability: { status: "unavailable" },
+        }),
+      ],
+    });
+    const cheap = buildProduct({
+      slug: "barato",
+      variants: [buildVariant({ price: 100 })],
+    });
+    const dear = buildProduct({
+      slug: "caro",
+      variants: [buildVariant({ price: 900 })],
+    });
+    const sorted = (sort: "price_asc" | "price_desc") =>
+      sortProducts([unpriced, dear, cheap], sort).map(({ slug }) => slug);
+
+    expect(sorted("price_asc")).toEqual(["barato", "caro", "sin-precio"]);
+    expect(sorted("price_desc")).toEqual(["caro", "barato", "sin-precio"]);
   });
 });

@@ -21,8 +21,8 @@ export type ComparisonProduct = {
     width: number;
     height: number;
   };
-  /** In céntimos (integer minor units), see `Price`. */
-  price: { amount: number; compareAt?: number };
+  /** In céntimos (see `Price`); null reads "Sin dato". */
+  price: { amount: number; compareAt?: number } | null;
   availability: { status: AvailabilityStatus; label: string };
   /** The comparison without this product. */
   removeHref: string;
@@ -62,6 +62,17 @@ function DiffLed({ className }: { className?: string }) {
         className,
       )}
     />
+  );
+}
+
+function MissingValue() {
+  return (
+    <>
+      <span aria-hidden="true" className="text-muted-foreground">
+        —
+      </span>
+      <span className="sr-only">Sin dato</span>
+    </>
   );
 }
 
@@ -172,10 +183,14 @@ export function ComparisonTable({
               <RowHeader>Precio</RowHeader>
               {products.map((product) => (
                 <td key={product.key} className={CELL}>
-                  <Price
-                    amount={product.price.amount}
-                    compareAt={product.price.compareAt}
-                  />
+                  {product.price ? (
+                    <Price
+                      amount={product.price.amount}
+                      compareAt={product.price.compareAt}
+                    />
+                  ) : (
+                    <MissingValue />
+                  )}
                 </td>
               ))}
             </tr>
@@ -199,19 +214,7 @@ export function ComparisonTable({
                       key={product.key}
                       className={cn(CELL, "font-mono text-foreground")}
                     >
-                      {value === null ? (
-                        <>
-                          <span
-                            aria-hidden="true"
-                            className="text-muted-foreground"
-                          >
-                            —
-                          </span>
-                          <span className="sr-only">Sin dato</span>
-                        </>
-                      ) : (
-                        value
-                      )}
+                      {value === null ? <MissingValue /> : value}
                     </td>
                   );
                 })}

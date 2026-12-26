@@ -98,6 +98,11 @@ export const WithCompareAt: Story = {
   args: ON_SALE,
 };
 
+export const WithoutPrice: Story = {
+  name: "Without price (not sold yet)",
+  args: { ...UNAVAILABLE, price: null },
+};
+
 export const LongName: Story = {
   name: "Long name (2-line clamp)",
   args: {

@@ -8,8 +8,8 @@ import { Price } from "@/shared/ui/atoms/price";
 import { Text } from "@/shared/ui/atoms/text";
 
 export type PurchasePanelProps = Omit<ComponentProps<"div">, "children"> & {
-  /** In céntimos (integer minor units), see `Price`. */
-  price: { amount: number; compareAt?: number };
+  /** In céntimos (see `Price`); null shows no amount (not sold yet). */
+  price: { amount: number; compareAt?: number } | null;
   availability: { status: AvailabilityStatus; label: string };
   /** An explainer under the availability, e.g. how a backorder works. */
   note?: ReactNode;
@@ -42,7 +42,9 @@ export function PurchasePanel({
       )}
     >
       <div className="flex flex-col gap-3">
-        <Price amount={price.amount} compareAt={price.compareAt} size="lg" />
+        {price ? (
+          <Price amount={price.amount} compareAt={price.compareAt} size="lg" />
+        ) : null}
         <AvailabilityIndicator status={availability.status}>
           {availability.label}
         </AvailabilityIndicator>

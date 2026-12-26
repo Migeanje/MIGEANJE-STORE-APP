@@ -267,3 +267,15 @@ describe("variantOptions", () => {
     ]);
   });
 });
+
+describe("defaultVariant with variants without a price", () => {
+  it("prefers a priced variant when availability ties", () => {
+    const availability = { status: "unavailable" } as const;
+    const unpriced = buildVariant({ sku: "A", price: undefined, availability });
+    const priced = buildVariant({ sku: "B", price: 9990, availability });
+
+    expect(defaultVariant({ variants: [unpriced, priced] }).sku).toBe("B");
+    expect(defaultVariant({ variants: [priced, unpriced] }).sku).toBe("B");
+    expect(defaultVariant({ variants: [unpriced] }).sku).toBe("A");
+  });
+});

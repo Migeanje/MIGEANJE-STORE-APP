@@ -27,7 +27,9 @@ function variantLabel(product: Product, variant: Variant): string {
     .join(" · ");
 }
 
-function toOffer(product: Product, variant: Variant): CartOffer {
+/** Null for a variant without a price: there is nothing to sell yet. */
+function toOffer(product: Product, variant: Variant): CartOffer | null {
+  if (variant.price === undefined) return null;
   // The catalog schema guarantees at least one image.
   const [image] = product.images as [Product["images"][number]];
   return {

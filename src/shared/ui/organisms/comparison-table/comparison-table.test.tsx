@@ -108,3 +108,24 @@ describe("ComparisonTable", () => {
     await expectNoAxeViolations(container);
   });
 });
+
+describe("ComparisonTable without a price", () => {
+  it("says the price is missing", async () => {
+    const [first, ...rest] = SAMPLE_COMPARED;
+    if (!first) throw new Error("The sample has products");
+    const { container } = render(
+      <ComparisonTable
+        caption={CAPTION}
+        products={[{ ...first, price: null }, ...rest]}
+        rows={[]}
+      />,
+    );
+
+    const cells = within(
+      screen.getByRole("row", { name: /^Precio/ }),
+    ).getAllByRole("cell");
+    expect(cells[0]).toHaveTextContent("Sin dato");
+    expect(cells[1]).toHaveTextContent("S/");
+    await expectNoAxeViolations(container);
+  });
+});

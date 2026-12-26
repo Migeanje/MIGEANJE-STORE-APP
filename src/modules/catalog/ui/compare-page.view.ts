@@ -11,7 +11,11 @@ import {
   productPrice,
 } from "@/modules/catalog/domain/product";
 import { categoryPath, compareHref, productPath } from "./catalog-url";
-import { availabilityLabel } from "./product-card-view";
+import {
+  availabilityLabel,
+  type PriceProps,
+  toPriceProps,
+} from "./product-card-view";
 import { formatSpecValue } from "./spec-format";
 
 const LIST_FORMAT = new Intl.ListFormat("es", {
@@ -29,7 +33,8 @@ export type ComparisonColumn = {
   name: string;
   brand: string;
   image: ProductImage;
-  price: { amount: number; compareAt?: number };
+  /** Null for a product without a price. */
+  price: PriceProps | null;
   availability: { status: AvailabilityStatus; label: string };
   /** The comparison without this product. */
   removeHref: string;
@@ -81,10 +86,7 @@ function column(product: Product, slugs: readonly string[]): ComparisonColumn {
     name: product.name,
     brand: product.brand.name,
     image,
-    price:
-      price.compareAt === undefined
-        ? { amount: price.from }
-        : { amount: price.from, compareAt: price.compareAt },
+    price: price && toPriceProps(price.from, price.compareAt),
     availability: {
       status: availability.status,
       label: availabilityLabel(availability),
