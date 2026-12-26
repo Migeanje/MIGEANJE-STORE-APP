@@ -1,8 +1,9 @@
 import { categoryRef } from "@/modules/catalog/domain/category";
 import type { Product, Variant } from "@/modules/catalog/domain/product";
+import { placeholderImage } from "../placeholder-image";
 import { BRANDS } from "./brands";
 import { CATEGORIES } from "./categories";
-import { COLOR, placeholderImage, UNAVAILABLE } from "./helpers";
+import { COLOR, UNAVAILABLE } from "./helpers";
 
 // Apple group: a future line (regime B). Shown as "Avísame" (unavailable);
 // prices are Peru references (iShop) to show what to expect.

@@ -1,8 +1,9 @@
 import { categoryRef } from "@/modules/catalog/domain/category";
 import type { Product } from "@/modules/catalog/domain/product";
+import { placeholderImage } from "../placeholder-image";
 import { BRANDS } from "./brands";
 import { CATEGORIES } from "./categories";
-import { IN_STOCK, placeholderImage } from "./helpers";
+import { IN_STOCK } from "./helpers";
 
 const category = CATEGORIES.storage;
 
