@@ -1,0 +1,127 @@
+import * as z from "zod";
+import type { MedusaConfig } from "./config";
+
+const TIMEOUT_MS = 10_000;
+
+type QueryValue = string | number | readonly string[] | undefined;
+
+type GetOptions<Schema extends z.ZodType> = {
+  /** Validates the answer; keys it does not name are dropped. */
+  schema: Schema;
+  /** Arrays are sent as `key[]=a&key[]=b`; undefined values are left out. */
+  query?: Readonly<Record<string, QueryValue>>;
+  /** Next.js data cache lifetime. Without it the answer is never cached. */
+  revalidateSeconds?: number;
+};
+
+export type MedusaClient = {
+  get<Schema extends z.ZodType>(
+    path: string,
+    options: GetOptions<Schema>,
+  ): Promise<z.infer<Schema>>;
+};
+
+/**
+ * Medusa answered with an HTTP error. Callers map `code` to customer copy.
+ * Medusa's own message is left out: it is internal and must never be shown.
+ */
+export class MedusaRequestError extends Error {
+  constructor(
+    route: string,
+    readonly status: number,
+    readonly code: string | null,
+    readonly type: string | null,
+  ) {
+    super(`Medusa ${route} answered ${status} (${code ?? type ?? "no code"})`);
+    this.name = "MedusaRequestError";
+  }
+}
+
+/** Medusa could not be reached or did not answer in time. */
+export class MedusaUnavailableError extends Error {
+  constructor(route: string, cause: unknown) {
+    super(`Medusa ${route} is unreachable`, { cause });
+    this.name = "MedusaUnavailableError";
+  }
+}
+
+const errorBodySchema = z.object({
+  code: z.string().nullable().catch(null),
+  type: z.string().nullable().catch(null),
+});
+
+async function requestError(
+  route: string,
+  response: Response,
+): Promise<MedusaRequestError> {
+  const body = errorBodySchema.safeParse(
+    await response.json().catch(() => null),
+  );
+  return new MedusaRequestError(
+    route,
+    response.status,
+    body.data?.code ?? null,
+    body.data?.type ?? null,
+  );
+}
+
+function buildUrl(
+  backendUrl: string,
+  path: string,
+  query: GetOptions<z.ZodType>["query"] = {},
+): URL {
+  const url = new URL(`${backendUrl}${path}`);
+  for (const [key, value] of Object.entries(query)) {
+    if (value === undefined) continue;
+    if (typeof value === "object") {
+      for (const item of value) url.searchParams.append(`${key}[]`, item);
+    } else {
+      url.searchParams.set(key, String(value));
+    }
+  }
+  return url;
+}
+
+/**
+ * A client for Medusa's store API, for server code only. Every answer goes
+ * through a Zod schema, so a contract change fails here with the route's name
+ * instead of rendering bad data.
+ */
+export function createMedusaClient(
+  config: MedusaConfig,
+  // Looked up per call: Next.js patches the global `fetch`.
+  fetchImpl: typeof fetch = (input, init) => fetch(input, init),
+): MedusaClient {
+  return {
+    async get(path, { schema, query, revalidateSeconds }) {
+      const route = `GET ${path}`;
+      const caching: RequestInit =
+        revalidateSeconds === undefined
+          ? { cache: "no-store" }
+          : { next: { revalidate: revalidateSeconds } };
+
+      let response: Response;
+      try {
+        response = await fetchImpl(buildUrl(config.backendUrl, path, query), {
+          headers: {
+            accept: "application/json",
+            "x-publishable-api-key": config.publishableKey,
+          },
+          signal: AbortSignal.timeout(TIMEOUT_MS),
+          ...caching,
+        });
+      } catch (error) {
+        throw new MedusaUnavailableError(route, error);
+      }
+      if (!response.ok) throw await requestError(route, response);
+
+      const parsed = schema.safeParse(await response.json().catch(() => null));
+      if (!parsed.success) {
+        throw new Error(
+          `Unexpected answer from Medusa ${route}:\n${z.prettifyError(parsed.error)}`,
+        );
+      }
+      return parsed.data;
+    },
+  };
+}
