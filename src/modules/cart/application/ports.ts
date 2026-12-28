@@ -2,7 +2,7 @@ import type { Cart, CartOffer } from "@/modules/cart/domain/cart";
 
 /**
  * Port: where carts are kept. Adapters live in `infrastructure/` (in-memory
- * for `DATA_SOURCE=mock`, Medusa carts in F3). Use cases and UI only see this
+ * for `DATA_SOURCE=mock`, Medusa carts for `medusa`). Use cases and UI only see this
  * interface, so switching `DATA_SOURCE` never touches them.
  */
 export interface CartRepository {
@@ -10,8 +10,24 @@ export interface CartRepository {
   get(id: string): Promise<Cart | null>;
   /** A new, empty, stored cart with a fresh id. */
   create(): Promise<Cart>;
-  /** Stores the cart, replacing the one with the same id. */
+  /**
+   * Stores the cart, replacing the one with the same id. Throws a
+   * `CartRejectedError` when the store refuses a quantity at that moment.
+   */
   save(cart: Cart): Promise<void>;
+}
+
+export type CartRejectionReason = "quantity_limit" | "unavailable";
+
+/** The store refused to save a line: its stock changed since the offer. */
+export class CartRejectedError extends Error {
+  constructor(
+    readonly reason: CartRejectionReason,
+    options?: ErrorOptions,
+  ) {
+    super(`The store refused the cart: ${reason}`, options);
+    this.name = "CartRejectedError";
+  }
 }
 
 /**

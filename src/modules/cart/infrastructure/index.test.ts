@@ -37,12 +37,18 @@ describe("cart composition root", () => {
     });
   });
 
-  it("throws a clear error for DATA_SOURCE=medusa until F3", () => {
+  it("builds the Medusa adapters for DATA_SOURCE=medusa, without calling it", () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch");
     vi.stubEnv("DATA_SOURCE", "medusa");
+    vi.stubEnv("MEDUSA_BACKEND_URL", "http://medusa.test");
+    vi.stubEnv("MEDUSA_PUBLISHABLE_KEY", "pk_test");
 
-    expect(() => getCartRepository()).toThrow(
-      "DATA_SOURCE=medusa is not implemented yet",
-    );
+    expect(getCartServices()).toEqual({
+      carts: expect.objectContaining({ save: expect.any(Function) }),
+      products: expect.objectContaining({ findOffer: expect.any(Function) }),
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+    fetchMock.mockRestore();
   });
 
   it("throws for an unknown DATA_SOURCE", () => {

@@ -31,7 +31,7 @@ export async function readCartId(): Promise<string | undefined> {
   return cartIdSchema.safeParse(value).success ? value : undefined;
 }
 
-/** Stores the cart id (only from a server action). Throws for a non-UUID. */
+/** Stores the cart id (only from a server action). Throws for anything else. */
 export async function writeCartId(id: string): Promise<void> {
   const value = cartIdSchema.parse(id);
   (await cookies()).set(CART_COOKIE, value, cartCookieOptions());

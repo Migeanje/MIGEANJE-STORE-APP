@@ -185,6 +185,12 @@ describe("prepareOrder and payOrder", () => {
 
   it("throws before payment for an order that could never be stored", () => {
     expect(() => prepareOrder({ ...input, lines: [] })).toThrow();
+    expect(() =>
+      prepareOrder({
+        ...input,
+        lines: [aLine({ availability: { status: "unavailable" } })],
+      }),
+    ).toThrow();
     expect(() => prepareOrder({ ...input, accessToken: "nope" })).toThrow();
     expect(() => prepareOrder({ ...input, number: "MG-1" })).toThrow();
   });

@@ -1,6 +1,6 @@
 // Customer-facing copy of orders (neutral Peruvian Spanish, "tú").
 // DRAFT: every text here is pending owner review.
-import type { LineAvailability } from "@/modules/cart/domain/cart";
+import type { OfferAvailability } from "@/modules/cart/domain/cart";
 import { leadTimeLabel, productDisplayName } from "@/modules/cart/ui/cart-copy";
 import { PAYMENT_PENDING_COPY } from "@/modules/checkout/ui/checkout-copy";
 import type { CartChange } from "@/modules/orders/application/place-order";
@@ -124,11 +124,17 @@ export function declinedError(reason: DeclineReason): {
   }
 }
 
-function availabilityChange(to: LineAvailability, from: LineAvailability) {
-  if (to.status === "in_stock") return "ahora está en stock";
-  return from.status === "in_stock"
-    ? `ahora está en importación y llega en ${leadTimeLabel(to.leadTimeDays)}`
-    : `ahora llega en ${leadTimeLabel(to.leadTimeDays)}`;
+function availabilityChange(to: OfferAvailability, from: OfferAvailability) {
+  switch (to.status) {
+    case "in_stock":
+      return "ahora está en stock";
+    case "backorder":
+      return from.status === "backorder"
+        ? `ahora llega en ${leadTimeLabel(to.leadTimeDays)}`
+        : `ahora está en importación y llega en ${leadTimeLabel(to.leadTimeDays)}`;
+    case "unavailable":
+      return "se agotó";
+  }
 }
 
 /** One sentence per change, e.g. "X: ahora cuesta S/ 189.90 (antes S/ 150.00)." */

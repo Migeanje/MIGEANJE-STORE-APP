@@ -1,4 +1,4 @@
-import type { CartLine, LineAvailability } from "@/modules/cart/domain/cart";
+import type { CartLine, OfferAvailability } from "@/modules/cart/domain/cart";
 import { checkoutTotals } from "./checkout-totals";
 
 /**
@@ -14,7 +14,7 @@ export type PaymentQuote = { total: number; fingerprint: string };
 /** 8 lowercase hex digits (FNV-1a, 32 bits). */
 export const PAYMENT_QUOTE_FINGERPRINT_PATTERN = /^[0-9a-f]{8}$/;
 
-function availabilityKey(availability: LineAvailability): string {
+function availabilityKey(availability: OfferAvailability): string {
   return availability.status === "backorder"
     ? `backorder:${availability.leadTimeDays.min}-${availability.leadTimeDays.max}`
     : availability.status;

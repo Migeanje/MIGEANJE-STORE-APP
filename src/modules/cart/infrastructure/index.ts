@@ -8,6 +8,12 @@ import type {
 } from "@/modules/cart/application/ports";
 import { getCatalogRepository } from "@/modules/catalog/infrastructure";
 import { readDataSource } from "@/shared/lib/data-source";
+import { createMedusaClient } from "@/shared/lib/medusa/client";
+import { readMedusaConfig } from "@/shared/lib/medusa/config";
+import {
+  createMedusaCartRepository,
+  createMedusaProductLookup,
+} from "./cart.medusa";
 import { createCatalogProductLookup } from "./catalog-product-lookup";
 import { createInMemoryCartRepository } from "./in-memory-cart-repository";
 
@@ -19,10 +25,20 @@ type MockCartsGlobal = typeof globalThis & {
   [MOCK_CARTS]?: CartRepository;
 };
 
+function medusaClient() {
+  return createMedusaClient(readMedusaConfig());
+}
+
+/** Names, labels and images from the catalog of the same data source. */
+function catalogLookup(): ProductLookup {
+  return createCatalogProductLookup(getCatalogRepository());
+}
+
 /**
  * The cart adapter selected by `DATA_SOURCE` (`mock` when unset or empty).
  * Server Components and server actions call this; nothing else imports an
- * adapter. Throws for `medusa` (F3) and for unknown values.
+ * adapter. Throws for unknown values and, with `medusa`, when a `MEDUSA_*`
+ * variable is missing.
  */
 export function getCartRepository(): CartRepository {
   switch (readDataSource()) {
@@ -32,15 +48,18 @@ export function getCartRepository(): CartRepository {
       return global[MOCK_CARTS];
     }
     case "medusa":
-      throw new Error(
-        "DATA_SOURCE=medusa is not implemented yet: the Medusa cart adapter arrives in F3. Use DATA_SOURCE=mock.",
-      );
+      return createMedusaCartRepository(medusaClient(), catalogLookup());
   }
 }
 
-/** Prices and availability from the catalog of the same data source. */
+/** Current prices and availability of the same data source. */
 export function getProductLookup(): ProductLookup {
-  return createCatalogProductLookup(getCatalogRepository());
+  switch (readDataSource()) {
+    case "mock":
+      return catalogLookup();
+    case "medusa":
+      return createMedusaProductLookup(medusaClient(), catalogLookup());
+  }
 }
 
 /** Both ports, for the use cases that need the catalog. */

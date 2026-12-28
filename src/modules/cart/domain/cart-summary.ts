@@ -54,6 +54,9 @@ export function summarizeCart(lines: readonly CartLine[]): CartSummary {
       hasInStock = true;
       continue;
     }
+    // Sold out: it does not change how the rest ships.
+    if (line.availability.status === "unavailable") continue;
+
     const { min, max } = line.availability.leadTimeDays;
     leadTimeDays = leadTimeDays
       ? {

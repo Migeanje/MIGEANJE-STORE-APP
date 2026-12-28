@@ -1,11 +1,12 @@
 // Customer-facing copy of the cart (neutral Peruvian Spanish, "tú").
 // DRAFT: every message here is pending owner review.
 import type { AddToCartError } from "@/modules/cart/application/add-to-cart";
+import type { CartRejectionReason } from "@/modules/cart/application/ports";
 import type { UpdateLineQuantityError } from "@/modules/cart/application/update-line-quantity";
 import type {
   CartLine,
   CartLineProduct,
-  LineAvailability,
+  OfferAvailability,
   QuantityClamp,
   QuantityLimit,
 } from "@/modules/cart/domain/cart";
@@ -20,6 +21,12 @@ export const INVALID_QUANTITY_MESSAGE =
   "Escribe una cantidad de 1 o más, o quita el producto.";
 export const CART_FAILURE_MESSAGE =
   "No pudimos actualizar tu carrito. Inténtalo de nuevo en un momento.";
+/** The stock changed between reading the offer and saving the cart. */
+export const REJECTED_MESSAGES: Record<CartRejectionReason, string> = {
+  quantity_limit:
+    "Ya no nos quedan tantas unidades de este producto. Elige una cantidad menor.",
+  unavailable: "Ese producto se agotó hace un momento.",
+};
 export const NOT_IN_CART_MESSAGE = "Ese producto ya no está en tu carrito.";
 
 /** "1 producto", "3 productos" (units, not lines). */
@@ -39,10 +46,15 @@ export function leadTimeLabel({ min, max }: { min: number; max: number }) {
 }
 
 /** The LED label of a line. */
-export function availabilityLabel(availability: LineAvailability): string {
-  return availability.status === "in_stock"
-    ? "En stock"
-    : `En importación · llega en ${leadTimeLabel(availability.leadTimeDays)}`;
+export function availabilityLabel(availability: OfferAvailability): string {
+  switch (availability.status) {
+    case "in_stock":
+      return "En stock";
+    case "backorder":
+      return `En importación · llega en ${leadTimeLabel(availability.leadTimeDays)}`;
+    case "unavailable":
+      return "Agotado";
+  }
 }
 
 /** The product with its variant: "Nano Charger 45W Smart Display (Blanco)". */

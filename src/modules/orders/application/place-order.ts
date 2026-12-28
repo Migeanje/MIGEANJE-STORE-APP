@@ -7,7 +7,6 @@ import {
   type Cart,
   type CartLineProduct,
   deleteLine,
-  type LineAvailability,
   type OfferAvailability,
   setLineQuantity,
 } from "@/modules/cart/domain/cart";
@@ -69,8 +68,8 @@ export type CartChange =
       kind: "availability";
       sku: string;
       product: CartLineProduct;
-      from: LineAvailability;
-      to: LineAvailability;
+      from: OfferAvailability;
+      to: OfferAvailability;
     }
   | {
       kind: "quantity";
