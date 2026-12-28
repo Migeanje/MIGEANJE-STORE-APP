@@ -11,6 +11,7 @@ import {
 } from "@/modules/checkout/domain/checkout-draft";
 import { checkoutTotals } from "@/modules/checkout/domain/checkout-totals";
 import type { Receipt } from "@/modules/checkout/domain/receipt";
+import type { ShippingRates } from "@/modules/checkout/domain/shipping";
 import {
   departamentosOf,
   distritosOf,
@@ -61,6 +62,7 @@ export type OrderSummaryView = Pick<
 export function orderSummaryView(
   lines: readonly CartLine[],
   ubigeo: ResolvedUbigeo | null,
+  rates?: ShippingRates,
 ): OrderSummaryView {
   const totals = checkoutTotals(
     lines,
@@ -70,6 +72,7 @@ export function orderSummaryView(
           provincia: ubigeo.provincia.code,
         }
       : null,
+    rates,
   );
   const notes = [TAX_NOTE];
   if (totals.shipping) notes.push(deliveryEstimateText(totals.shipping));

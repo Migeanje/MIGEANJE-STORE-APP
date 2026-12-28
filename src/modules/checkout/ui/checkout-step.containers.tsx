@@ -36,8 +36,12 @@ async function requireCheckout(): Promise<CheckoutData> {
   return checkout;
 }
 
-function summaryOf({ cart, draft }: CheckoutData) {
-  return orderSummaryView(cart.lines, draft.contact?.address.ubigeo ?? null);
+function summaryOf({ cart, draft, rates }: CheckoutData) {
+  return orderSummaryView(
+    cart.lines,
+    draft.contact?.address.ubigeo ?? null,
+    rates,
+  );
 }
 
 /** /checkout: to the first step still to do. */
@@ -107,7 +111,7 @@ export async function PaymentStepContainer({
   pendingPayment,
 }: PaymentStepContainerProps) {
   const checkout = await requireCheckout();
-  const { draft, cart } = checkout;
+  const { draft, cart, rates } = checkout;
   if (!draft.contact) redirect(CHECKOUT_STEP_PATHS.contact);
   if (!hasUsableReceipt(draft, { facturaEnabled: features.factura })) {
     redirect(CHECKOUT_STEP_PATHS.receipt);
@@ -122,10 +126,14 @@ export async function PaymentStepContainer({
     );
   }
   const { ubigeo } = draft.contact.address;
-  const quote = paymentQuote(cart.lines, {
-    departamento: ubigeo.departamento.code,
-    provincia: ubigeo.provincia.code,
-  });
+  const quote = paymentQuote(
+    cart.lines,
+    {
+      departamento: ubigeo.departamento.code,
+      provincia: ubigeo.provincia.code,
+    },
+    rates,
+  );
   if (!quote) throw new Error("A checkout with an address has a total");
 
   return (

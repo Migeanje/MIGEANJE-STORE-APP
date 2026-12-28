@@ -215,3 +215,24 @@ describe("saveReceiptAction", () => {
     ).rejects.toThrow("NEXT_REDIRECT:/carrito");
   });
 });
+
+describe("when a step cannot be saved", () => {
+  it("keeps what was typed and logs no personal data", async () => {
+    await startCart();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(getCheckoutDraftRepository(), "save").mockRejectedValueOnce(
+      new Error("down"),
+    );
+
+    const state = await saveContactAction(
+      initialFormState(),
+      form(CONTACT_FORM),
+    );
+    expect(state).toMatchObject({
+      values: CONTACT_FORM,
+      formError: { title: "No pudimos guardar tus datos" },
+    });
+    expect(JSON.stringify(log.mock.calls)).not.toContain(CONTACT_FORM.email);
+    vi.restoreAllMocks();
+  });
+});

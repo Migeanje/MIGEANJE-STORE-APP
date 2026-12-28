@@ -1,6 +1,11 @@
 import type { CartLine } from "@/modules/cart/domain/cart";
 import { summarizeCart } from "@/modules/cart/domain/cart-summary";
-import { type DayRange, quoteShipping, type ShippingQuote } from "./shipping";
+import {
+  type DayRange,
+  quoteShipping,
+  type ShippingQuote,
+  type ShippingRates,
+} from "./shipping";
 
 export type CheckoutTotals = {
   itemCount: number;
@@ -22,9 +27,12 @@ export type CheckoutTotals = {
 export function checkoutTotals(
   lines: readonly CartLine[],
   ubigeo: { departamento: string; provincia: string } | null,
+  rates?: ShippingRates,
 ): CheckoutTotals {
   const summary = summarizeCart(lines);
-  const shipping = ubigeo ? quoteShipping(ubigeo, summary.leadTimeDays) : null;
+  const shipping = ubigeo
+    ? quoteShipping(ubigeo, summary.leadTimeDays, rates)
+    : null;
   const total = shipping ? summary.subtotal + shipping.cost : null;
   if (total !== null && !Number.isSafeInteger(total)) {
     throw new RangeError(`The order total is not a safe integer: ${total}`);

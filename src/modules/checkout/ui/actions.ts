@@ -13,7 +13,11 @@ import {
   getUbigeoDirectory,
 } from "@/modules/checkout/infrastructure";
 import { features } from "@/shared/config/features";
-import { CONTACT_MESSAGES, RECEIPT_MESSAGES } from "./checkout-copy";
+import {
+  CONTACT_MESSAGES,
+  RECEIPT_MESSAGES,
+  STEP_FAILURE,
+} from "./checkout-copy";
 import {
   CONTACT_FIELDS,
   type ContactField,
@@ -33,6 +37,14 @@ import { CHECKOUT_STEP_PATHS } from "./checkout-paths";
  * per cart (the cart cookie is the key). On success they redirect to the
  * next step, which also works without JavaScript (303 after the post).
  */
+
+/** Only the message: never the customer's data. */
+function logFailure(what: string, error: unknown) {
+  console.error(
+    `${what} failed:`,
+    error instanceof Error ? error.message : "unknown error",
+  );
+}
 
 /** The cart of this browser, or a redirect to /carrito when it is empty. */
 async function requireCart(): Promise<Cart> {
@@ -83,11 +95,17 @@ export async function saveContactAction(
     };
   }
 
-  const saved = await saveContact(
-    { drafts: getCheckoutDraftRepository(), ubigeo: getUbigeoDirectory() },
-    cart.id,
-    parsed.data,
-  );
+  let saved: Awaited<ReturnType<typeof saveContact>>;
+  try {
+    saved = await saveContact(
+      { drafts: getCheckoutDraftRepository(), ubigeo: getUbigeoDirectory() },
+      cart.id,
+      parsed.data,
+    );
+  } catch (error) {
+    logFailure("Saving the contact step", error);
+    return { values, errors: {}, formError: STEP_FAILURE, attempt };
+  }
   if (!saved.ok) {
     return {
       values,
@@ -119,12 +137,18 @@ export async function saveReceiptAction(
     };
   }
 
-  const saved = await saveReceipt(
-    getCheckoutDraftRepository(),
-    cart.id,
-    parsed.data,
-    { facturaEnabled },
-  );
+  let saved: Awaited<ReturnType<typeof saveReceipt>>;
+  try {
+    saved = await saveReceipt(
+      getCheckoutDraftRepository(),
+      cart.id,
+      parsed.data,
+      { facturaEnabled },
+    );
+  } catch (error) {
+    logFailure("Saving the receipt step", error);
+    return { values, errors: {}, formError: STEP_FAILURE, attempt };
+  }
   if (!saved.ok) {
     if (saved.error === "contact_missing")
       redirect(CHECKOUT_STEP_PATHS.contact);

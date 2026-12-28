@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { aUbigeoTree } from "@/modules/checkout/testing/checkout-builders";
 import { expectNoAxeViolations } from "@/test/a11y";
+import { STEP_FAILURE } from "./checkout-copy";
 import {
   type ContactField,
   type FormState,
@@ -219,5 +220,25 @@ describe("ContactForm", () => {
     );
     await screen.findByRole("region", { name: "Revisa estos datos" });
     await expectNoAxeViolations(container);
+  });
+});
+
+describe("ContactForm when the step could not be saved", () => {
+  it("says so in the summary", () => {
+    render(
+      <ContactForm
+        action={vi.fn()}
+        initialState={{
+          ...initialFormState(contactFormDefaults(null)),
+          formError: STEP_FAILURE,
+          attempt: 1,
+        }}
+        ubigeo={aUbigeoTree()}
+      />,
+    );
+
+    expect(
+      screen.getByRole("region", { name: STEP_FAILURE.title }),
+    ).toHaveTextContent(STEP_FAILURE.message);
   });
 });

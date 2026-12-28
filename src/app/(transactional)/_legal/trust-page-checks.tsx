@@ -1,14 +1,14 @@
 // Shared checks of every trust and legal page (test helper, not a route).
 import { render, screen, within } from "@testing-library/react";
 import type { Metadata } from "next";
-import type { ComponentType } from "react";
+import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 import { expectNoAxeViolations } from "@/test/a11y";
 import { LEGAL_UPDATED_AT } from "./legal";
 
 export type TrustPage = {
   path: string;
-  Page: ComponentType;
+  Page: () => ReactNode | Promise<ReactNode>;
   metadata: () => Promise<Metadata>;
   title: string;
   /** Legal pages carry the draft banner and the Libro de Reclamaciones. */
@@ -34,8 +34,8 @@ export function describeTrustPage({
       expect(meta.description).toEqual(expect.any(String));
     });
 
-    it("renders the h1, the last update and a table of contents with in-page links", () => {
-      render(<Page />);
+    it("renders the h1, the last update and a table of contents with in-page links", async () => {
+      render(await Page());
 
       expect(
         screen.getByRole("heading", { level: 1, name: title }),
@@ -58,8 +58,8 @@ export function describeTrustPage({
       legal
         ? "is marked as a draft and links to the Libro de Reclamaciones"
         : "is not a legal draft",
-      () => {
-        render(<Page />);
+      async () => {
+        render(await Page());
         const banner = screen.queryByText(
           "Borrador pendiente de revisión legal.",
         );
@@ -79,7 +79,7 @@ export function describeTrustPage({
     );
 
     it("has no axe violations", async () => {
-      const { container } = render(<Page />);
+      const { container } = render(await Page());
       await expectNoAxeViolations(container);
     });
   });
