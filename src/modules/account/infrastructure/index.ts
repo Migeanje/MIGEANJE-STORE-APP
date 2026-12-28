@@ -2,16 +2,24 @@
 // a Client Component into a build error: accounts hold personal data and
 // password hashes.
 import "server-only";
+import { headers } from "next/headers";
+import { createLocalAccountAuth } from "@/modules/account/application/local-account-auth";
 import type {
+  AccountAuth,
   CustomerAccountRepository,
+  CustomerAccountStore,
   PasswordHasher,
   SessionStore,
 } from "@/modules/account/application/ports";
+import { network } from "@/shared/config/network";
 import {
   type AttemptLimiter,
   createAttemptLimiter,
 } from "@/shared/lib/attempt-limiter";
 import { readDataSource } from "@/shared/lib/data-source";
+import { createMedusaClient } from "@/shared/lib/medusa/client";
+import { clientIdentityHeaders } from "@/shared/lib/medusa/client-identity";
+import { readMedusaConfig } from "@/shared/lib/medusa/config";
 import {
   DEMO_ACCOUNT,
   DEMO_ACCOUNT_PASSWORD,
@@ -19,6 +27,10 @@ import {
 } from "./fixtures/demo-account";
 import { createInMemoryCustomerAccountRepository } from "./in-memory-customer-account-repository";
 import { createInMemorySessionStore } from "./in-memory-session-store";
+import {
+  createMedusaAccountAuth,
+  createMedusaAccountStore,
+} from "./medusa/account.medusa";
 import { createScryptPasswordHasher } from "./scrypt-password-hasher";
 
 // DEV ONLY: with DATA_SOURCE=mock, accounts and sessions live in this
@@ -33,37 +45,58 @@ type AccountGlobal = typeof globalThis & {
   [LOGIN_ATTEMPTS]?: AttemptLimiter;
 };
 
-function medusaNotReady(what: string): never {
-  throw new Error(
-    `DATA_SOURCE=medusa is not implemented yet: the Medusa ${what} adapter arrives in F3. Use DATA_SOURCE=mock.`,
-  );
+/** Our own accounts (mock only); the store starts with the demo account. */
+export function getCustomerAccounts(): CustomerAccountRepository {
+  const global = globalThis as AccountGlobal;
+  global[MOCK_ACCOUNTS] ??= createInMemoryCustomerAccountRepository({
+    seed: [{ account: DEMO_ACCOUNT, password: DEMO_ACCOUNT_PASSWORD_HASH }],
+  });
+  return global[MOCK_ACCOUNTS];
 }
 
-/** Customer accounts; the mock store starts with the demo account. */
-export function getCustomerAccounts(): CustomerAccountRepository {
+/** Our own sessions (mock only). */
+export function getSessionStore(): SessionStore {
+  const global = globalThis as AccountGlobal;
+  global[MOCK_SESSIONS] ??= createInMemorySessionStore();
+  return global[MOCK_SESSIONS];
+}
+
+function medusaClient() {
+  return createMedusaClient(readMedusaConfig());
+}
+
+/** Signing in, registering and the email links, for `DATA_SOURCE`. */
+export function getAccountAuth(): AccountAuth {
   switch (readDataSource()) {
-    case "mock": {
-      const global = globalThis as AccountGlobal;
-      global[MOCK_ACCOUNTS] ??= createInMemoryCustomerAccountRepository({
-        seed: [{ account: DEMO_ACCOUNT, password: DEMO_ACCOUNT_PASSWORD_HASH }],
+    case "mock":
+      return createLocalAccountAuth({
+        accounts: getCustomerAccounts(),
+        hasher: getPasswordHasher(),
+        sessions: getSessionStore(),
+        attempts: getLoginAttempts(),
       });
-      return global[MOCK_ACCOUNTS];
-    }
     case "medusa":
-      return medusaNotReady("customer");
+      return createMedusaAccountAuth({
+        client: medusaClient(),
+        attempts: getLoginAttempts(),
+        clientHeaders: async () =>
+          clientIdentityHeaders({
+            forwardedFor: (await headers()).get("x-forwarded-for"),
+            trustedProxyHops: network.trustedProxyHops,
+            secret: process.env.STOREFRONT_SERVER_SECRET,
+            production: process.env.NODE_ENV === "production",
+          }),
+      });
   }
 }
 
-/** Signed-in sessions (Medusa auth sessions in F3). */
-export function getSessionStore(): SessionStore {
+/** The account the session token opens, for the use cases that change it. */
+export function getAccountStore(sessionToken: string): CustomerAccountStore {
   switch (readDataSource()) {
-    case "mock": {
-      const global = globalThis as AccountGlobal;
-      global[MOCK_SESSIONS] ??= createInMemorySessionStore();
-      return global[MOCK_SESSIONS];
-    }
+    case "mock":
+      return getCustomerAccounts();
     case "medusa":
-      return medusaNotReady("session");
+      return createMedusaAccountStore(medusaClient(), sessionToken);
   }
 }
 

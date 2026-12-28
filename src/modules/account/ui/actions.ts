@@ -2,7 +2,6 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
-import { logIn } from "@/modules/account/application/log-in";
 import {
   deleteAddress,
   makeDefaultAddress,
@@ -10,14 +9,13 @@ import {
   setFavorite,
   updateCustomerProfile,
 } from "@/modules/account/application/manage-account";
-import type { IssuedSession } from "@/modules/account/application/ports";
-import { registerCustomer } from "@/modules/account/application/register-customer";
-import { logOut } from "@/modules/account/application/sessions";
+import type {
+  AccountAuth,
+  OpenedSession,
+} from "@/modules/account/application/ports";
 import {
-  getCustomerAccounts,
-  getLoginAttempts,
-  getPasswordHasher,
-  getSessionStore,
+  getAccountAuth,
+  getAccountStore,
 } from "@/modules/account/infrastructure";
 import {
   clearSessionToken,
@@ -36,7 +34,9 @@ import {
   ADDRESSES_COPY,
   FAVORITE_TOGGLE_COPY,
   LOG_IN_COPY,
+  RECOVER_COPY,
   REGISTER_COPY,
+  RESET_PASSWORD_COPY,
 } from "./account-copy";
 import {
   ADDRESS_FIELDS,
@@ -50,11 +50,14 @@ import {
   profileFormSchema,
   RECOVER_FIELDS,
   REGISTER_FIELDS,
+  RESET_PASSWORD_FIELDS,
   type RecoverFormState,
   type RegisterFormState,
+  type ResetPasswordFormState,
   recoverFormSchema,
   refreshedUbigeoValues,
   registerFormSchema,
+  resetPasswordFormSchema,
 } from "./account-forms";
 import {
   ACCOUNT_PATHS,
@@ -88,8 +91,13 @@ function logFailure(what: string, error: unknown) {
   );
 }
 
-async function startSession({ token, session }: IssuedSession) {
-  await writeSessionToken(token, new Date(session.expiresAt));
+async function startSession({ token, expiresAt }: OpenedSession) {
+  await writeSessionToken(token, new Date(expiresAt));
+}
+
+/** Where the signed-in account is changed; call `accountOrSignIn` first. */
+async function accountStore() {
+  return getAccountStore((await readSessionToken()) ?? "");
 }
 
 /** The signed-in account, or a redirect to sign in (back to `returnTo`). */
@@ -126,22 +134,14 @@ export async function logInAction(
     };
   }
 
-  let result: Awaited<ReturnType<typeof logIn>>;
+  let result: Awaited<ReturnType<AccountAuth["logIn"]>>;
   try {
-    result = await logIn(
-      {
-        accounts: getCustomerAccounts(),
-        hasher: getPasswordHasher(),
-        sessions: getSessionStore(),
-        attempts: getLoginAttempts(),
-      },
-      {
-        clientKeys: await identifyClient(),
-        ...parsed.data,
-        now: new Date(),
-        previousToken: await readSessionToken(),
-      },
-    );
+    result = await getAccountAuth().logIn({
+      clientKeys: await identifyClient(),
+      ...parsed.data,
+      now: new Date(),
+      previousToken: await readSessionToken(),
+    });
   } catch (error) {
     logFailure("Signing in", error);
     return {
@@ -153,17 +153,23 @@ export async function logInAction(
   }
 
   if (!result.ok) {
-    const formError =
-      result.reason === "too_many_attempts"
-        ? LOG_IN_COPY.tooManyAttempts
-        : LOG_IN_COPY.invalid;
+    const formError = {
+      too_many_attempts: LOG_IN_COPY.tooManyAttempts,
+      invalid_credentials: LOG_IN_COPY.invalid,
+      email_unverified: LOG_IN_COPY.unverified,
+      registration_incomplete: LOG_IN_COPY.incomplete,
+    }[result.reason];
     return { values: echo, errors: {}, formError, attempt };
   }
   await startSession(result.issued);
   redirect(safeReturnPath(formData.get(RETURN_PARAM)));
 }
 
-/** Creates an account, signs it in and goes to `volver` (or the account). */
+/**
+ * Creates an account. The mock signs it in and goes to `volver` (or the
+ * account); with Medusa the customer first confirms the email, so it goes to
+ * the sign-in page, which keeps `volver`.
+ */
 export async function registerAction(
   previous: RegisterFormState,
   formData: FormData,
@@ -185,22 +191,14 @@ export async function registerAction(
     };
   }
 
-  let result: Awaited<ReturnType<typeof registerCustomer>>;
+  let result: Awaited<ReturnType<AccountAuth["register"]>>;
   try {
-    result = await registerCustomer(
-      {
-        accounts: getCustomerAccounts(),
-        hasher: getPasswordHasher(),
-        sessions: getSessionStore(),
-        attempts: getLoginAttempts(),
-      },
-      {
-        clientKeys: await identifyClient(),
-        ...parsed.data,
-        now: new Date(),
-        previousToken: await readSessionToken(),
-      },
-    );
+    result = await getAccountAuth().register({
+      clientKeys: await identifyClient(),
+      ...parsed.data,
+      now: new Date(),
+      previousToken: await readSessionToken(),
+    });
   } catch (error) {
     logFailure("Registering", error);
     return {
@@ -218,8 +216,11 @@ export async function registerAction(
         : REGISTER_COPY.emailTaken;
     return { values: echo, errors: {}, formError, attempt };
   }
-  await startSession(result.issued);
   const returnTo = safeReturnPath(formData.get(RETURN_PARAM));
+  if (!result.issued) {
+    redirect(withNotice(logInHref(returnTo), "confirma-tu-correo"));
+  }
+  await startSession(result.issued);
   redirect(
     returnTo === ACCOUNT_PATHS.home
       ? withNotice(ACCOUNT_PATHS.home, "cuenta-creada")
@@ -228,9 +229,8 @@ export async function registerAction(
 }
 
 /**
- * "Olvidé mi contraseña" (mock): checks the email and always answers the
- * same, whether or not it has an account. Nothing is sent and nothing is
- * logged (F3 sends the reset email through Medusa).
+ * "Olvidé mi contraseña": asks for a reset link and always answers the same,
+ * whether or not the email has an account (the mock sends nothing).
  */
 export async function recoverAction(
   previous: RecoverFormState,
@@ -246,12 +246,98 @@ export async function recoverAction(
       attempt: previous.attempt + 1,
     };
   }
+  try {
+    await getAccountAuth().requestPasswordReset(parsed.data.email);
+  } catch (error) {
+    logFailure("Requesting a password reset", error);
+    return {
+      values,
+      errors: {},
+      formError: RECOVER_COPY.failure,
+      attempt: previous.attempt + 1,
+    };
+  }
   redirect(withNotice(ACCOUNT_PATHS.recover, "correo-enviado"));
 }
 
-/** Ends this browser's session. */
+/**
+ * "Confirmar mi correo" (field `code`, from the emailed link). A button and
+ * not the link itself: mail scanners open links, and a code works once.
+ */
+export async function confirmEmailAction(formData: FormData): Promise<void> {
+  const code = text(formData, "code");
+  let confirmed: boolean;
+  try {
+    confirmed = code !== "" && (await getAccountAuth().confirmEmail(code));
+  } catch (error) {
+    logFailure("Confirming an email", error);
+    // The code may still work: keep it for another try.
+    const query = new URLSearchParams({ code });
+    redirect(
+      withNotice(`${ACCOUNT_PATHS.verifyEmail}?${query}`, "no-confirmado"),
+    );
+  }
+  redirect(
+    confirmed
+      ? withNotice(ACCOUNT_PATHS.logIn, "correo-confirmado")
+      : withNotice(ACCOUNT_PATHS.verifyEmail, "enlace-vencido"),
+  );
+}
+
+/** Sets a new password (fields `password`, and `token` and `email` of the link). */
+export async function resetPasswordAction(
+  previous: ResetPasswordFormState,
+  formData: FormData,
+): Promise<ResetPasswordFormState> {
+  const attempt = previous.attempt + 1;
+  const parsed = resetPasswordFormSchema.safeParse(
+    readFormValues(formData, RESET_PASSWORD_FIELDS),
+  );
+  if (!parsed.success) {
+    return {
+      values: {},
+      errors: fieldErrorsOf(parsed.error),
+      formError: null,
+      attempt,
+    };
+  }
+  let changed: boolean;
+  try {
+    changed = await getAccountAuth().resetPassword({
+      token: text(formData, "token"),
+      email: text(formData, "email"),
+      password: parsed.data.password,
+    });
+  } catch (error) {
+    logFailure("Setting a new password", error);
+    return {
+      values: {},
+      errors: {},
+      formError: RESET_PASSWORD_COPY.failure,
+      attempt,
+    };
+  }
+  if (!changed) {
+    return {
+      values: {},
+      errors: {},
+      formError: RESET_PASSWORD_COPY.invalidLink,
+      attempt,
+    };
+  }
+  redirect(withNotice(ACCOUNT_PATHS.logIn, "contrasena-cambiada"));
+}
+
+/**
+ * Ends this browser's session. The cookie goes even when the backend cannot
+ * end the session: on a shared computer nobody else may use it.
+ */
 export async function logOutAction(): Promise<void> {
-  await logOut(getSessionStore(), await readSessionToken());
+  try {
+    await getAccountAuth().logOut(await readSessionToken());
+  } catch (error) {
+    logFailure("Ending a session", error);
+  }
   await clearSessionToken();
   redirect(withNotice(ACCOUNT_PATHS.logIn, "sesion-cerrada"));
 }
@@ -273,7 +359,7 @@ export async function updateProfileAction(
     };
   }
   const result = await updateCustomerProfile(
-    getCustomerAccounts(),
+    await accountStore(),
     account.id,
     parsed.data,
   );
@@ -323,7 +409,7 @@ export async function saveAddressAction(
     };
   }
 
-  const result = await saveAddress(getCustomerAccounts(), account.id, {
+  const result = await saveAddress(await accountStore(), account.id, {
     ...address,
     ubigeo,
   });
@@ -340,7 +426,7 @@ export async function saveAddressAction(
 export async function deleteAddressAction(formData: FormData): Promise<void> {
   const account = await accountOrSignIn(ACCOUNT_PATHS.addresses);
   await deleteAddress(
-    getCustomerAccounts(),
+    await accountStore(),
     account.id,
     text(formData, "addressId"),
   );
@@ -353,7 +439,7 @@ export async function setDefaultAddressAction(
 ): Promise<void> {
   const account = await accountOrSignIn(ACCOUNT_PATHS.addresses);
   const result = await makeDefaultAddress(
-    getCustomerAccounts(),
+    await accountStore(),
     account.id,
     text(formData, "addressId"),
   );
@@ -385,7 +471,7 @@ export async function toggleFavoriteAction(
   let result: Awaited<ReturnType<typeof setFavorite>>;
   try {
     result = await setFavorite(
-      getCustomerAccounts(),
+      await accountStore(),
       account.id,
       text(formData, FAVORITE_FIELDS.slug),
       favorite,
@@ -426,7 +512,7 @@ export async function toggleFavoriteAction(
 export async function removeFavoriteAction(formData: FormData): Promise<void> {
   const account = await accountOrSignIn(ACCOUNT_PATHS.favorites);
   await setFavorite(
-    getCustomerAccounts(),
+    await accountStore(),
     account.id,
     text(formData, FAVORITE_FIELDS.slug),
     false,

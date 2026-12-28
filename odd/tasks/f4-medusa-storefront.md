@@ -23,7 +23,8 @@ Delivery: one slice at a time, branch from `main` → PR → the owner merges wi
 - [x] T3 (S1–S3) Standard product, category and brand mapping. Route: inline. Commit 5f2bf7f.
 - [x] T4 (S1–S3) Catalog repository, composition root, caching, live check. Route: inline. Commit df36eab, plus the live-check fixes.
 - [x] T5 (S4) Cart: repository, live offers, sold-out lines, rejections. Route: inline. Branch `feat/f4-cart-medusa`. Server limits (#856) still pending in the API.
-- [ ] T6 (S5) Account, email verification, favorites. The address book needs `GET /store/ubigeo` (#857).
+- [x] T6a (S5) Account: sign in and out, registration, email verification, password reset, profile, favorites, "Mis pedidos". Route: inline. Branch `feat/f4-account-medusa`.
+- [ ] T6b (S5) Address book. BLOCKED: `GET /store/ubigeo` (#857, in progress in F3c).
 - [ ] T7 (S6) Checkout with simulated Culqi. BLOCKED: #857.
 - [ ] T8 (S7) Orders, confirmation, tracking.
 - [ ] T9 (S8) Complaints and "En importación". BLOCKED: F3c.
@@ -50,3 +51,11 @@ Delivery: one slice at a time, branch from `main` → PR → the owner merges wi
 - L18. Live check in a browser against API main @ b64adba: add, clamp to 5, change units, remove, reload, header count, cookie `cart_…` httpOnly; an unknown, foreign or malformed cookie shows an empty cart.
 - L19. For slice 4: a price change alone is not a difference, so `save` does not reprice a Medusa line. The payment step must check that Medusa's own totals equal the ones shown.
 - L20. Still duplicated: `MAX_LINE_QUANTITY` (cart) and `MAX_QUANTITY` (product page). ADR 0007 wants them gone, but the mock and the copy ("Puedes llevar hasta…" vs "Solo nos quedan…") use them. The product page may offer 5 when fewer are left; adding clamps and says so.
+- L21. Slice 2 merged by the owner with squash: PR #3, main fa05eeb.
+- L22. Slice 3 split in two: the address book needs `GET /store/ubigeo`, not on API main yet. "Mis pedidos" (`GET /store/customers/me/orders`) moved here from slice 5 because `/cuenta`, where signing in lands, shows it.
+- L23. New port `AccountAuth`: hashing, credentials and sessions have no Medusa counterpart (contract map, "Ports with no Medusa counterpart"), so the seam moved one level up. `emailVerifiedAt` is the customer's `created_at` with Medusa and only means "verified".
+- L24. Live check against API main @ b64adba with an `example.com` address: register, register again, sign in unconfirmed, wrong password, bad code, reset request, bad reset token, guest redirect. It found that Medusa answers 422 (not 400) for a customer that exists; fixed test-first. NOT checked live: confirming with a real code, an open session, profile, favorites and orders, because the code is only in the owner's API terminal or mailbox. The owner checks those before merging.
+- L25. For F5: set `network.trustedProxyHops`; in production Medusa's session cookie is `Secure`, so the storefront must reach the API over https.
+- L26. The adapter tests of this slice were written before the code but first run after it: no RED run was observed for them (except the 422 fix).
+- L27 (2026-12-27). Slice 3 checks. Independent verifier: 1 high, 1 medium, 1 low. Native review (owner consent; lenses risk, resilience, reliability): approved and acknowledged, all findings advisory. One correction round, test-first (8 RED): a registration that stopped before the customer existed can be finished also after confirming the email; signing out clears the cookie even when Medusa fails; a throttled or failing confirmation is no longer an "expired link" and keeps the code; confirming and resetting name the client; a throttled sign-in says so; saving an address fails instead of losing it; the copy no longer claims an email was sent.
+- L28. Not changed: a failing favorites route alone still fails the whole account (same backend, and an empty list would be a wrong answer). `trustedProxyHops` is a deploy requirement the code does not enforce (L25, F5).

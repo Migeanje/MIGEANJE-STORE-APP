@@ -12,10 +12,15 @@ type GetOptions<Schema extends z.ZodType> = {
   query?: Readonly<Record<string, QueryValue>>;
   /** Next.js data cache lifetime. Without it the answer is never cached. */
   revalidateSeconds?: number;
+  /** E.g. the session cookie. Never together with `revalidateSeconds`. */
+  headers?: Readonly<Record<string, string>>;
 };
 
 type ChangeOptions<Schema extends z.ZodType> = {
   schema: Schema;
+  headers?: Readonly<Record<string, string>>;
+  /** Sees a successful answer before its body is read (e.g. for cookies). */
+  onResponse?: (response: Response) => void;
 };
 
 /** Changes are never cached. */
@@ -110,6 +115,7 @@ export function createMedusaClient(
     url: URL,
     schema: Schema,
     { headers, ...init }: RequestInit,
+    onResponse?: (response: Response) => void,
   ): Promise<z.infer<Schema>> {
     let response: Response;
     try {
@@ -126,6 +132,7 @@ export function createMedusaClient(
       throw new MedusaUnavailableError(route, error);
     }
     if (!response.ok) throw await requestError(route, response);
+    onResponse?.(response);
 
     const parsed = schema.safeParse(await response.json().catch(() => null));
     if (!parsed.success) {
@@ -137,26 +144,35 @@ export function createMedusaClient(
   }
 
   return {
-    get: (path, { schema, query, revalidateSeconds }) =>
+    get: (path, { schema, query, revalidateSeconds, headers }) =>
       send(
         `GET ${path}`,
         buildUrl(config.backendUrl, path, query),
         schema,
         revalidateSeconds === undefined
-          ? { cache: "no-store" }
-          : { next: { revalidate: revalidateSeconds } },
+          ? { headers, cache: "no-store" }
+          : { headers, next: { revalidate: revalidateSeconds } },
       ),
-    post: (path, { schema, body }) =>
-      send(`POST ${path}`, buildUrl(config.backendUrl, path), schema, {
-        method: "POST",
-        body: JSON.stringify(body),
-        headers: { "content-type": "application/json" },
-        cache: "no-store",
-      }),
-    delete: (path, { schema }) =>
-      send(`DELETE ${path}`, buildUrl(config.backendUrl, path), schema, {
-        method: "DELETE",
-        cache: "no-store",
-      }),
+    post: (path, { schema, body, headers, onResponse }) =>
+      send(
+        `POST ${path}`,
+        buildUrl(config.backendUrl, path),
+        schema,
+        {
+          method: "POST",
+          body: JSON.stringify(body),
+          headers: { "content-type": "application/json", ...headers },
+          cache: "no-store",
+        },
+        onResponse,
+      ),
+    delete: (path, { schema, headers, onResponse }) =>
+      send(
+        `DELETE ${path}`,
+        buildUrl(config.backendUrl, path),
+        schema,
+        { method: "DELETE", headers, cache: "no-store" },
+        onResponse,
+      ),
   };
 }

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { useId } from "react";
 import { getDemoAccountHint } from "@/modules/account/infrastructure";
 import { initialFormState } from "@/modules/checkout/ui/checkout-forms";
+import { Button } from "@/shared/ui/atoms/button";
 import { Text } from "@/shared/ui/atoms/text";
 import { AuthPage } from "@/shared/ui/templates/auth-page";
 import {
@@ -11,20 +12,31 @@ import {
   RECOVER_COPY,
   RECOVER_NOTICES,
   REGISTER_COPY,
+  RESET_PASSWORD_COPY,
+  VERIFY_EMAIL_COPY,
+  VERIFY_EMAIL_NOTICES,
 } from "./account-copy";
 import {
   ACCOUNT_PATHS,
   logInHref,
+  NOTICE_PARAM,
   noticeFrom,
   RETURN_PARAM,
   registerHref,
   safeReturnPath,
 } from "./account-paths";
 import { loadSignedInAccount } from "./account-session";
-import { logInAction, recoverAction, registerAction } from "./actions";
+import {
+  confirmEmailAction,
+  logInAction,
+  recoverAction,
+  registerAction,
+  resetPasswordAction,
+} from "./actions";
 import { LogInForm } from "./log-in-form";
 import { RecoverForm } from "./recover-form";
 import { RegisterForm } from "./register-form";
+import { ResetPasswordForm } from "./reset-password-form";
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
@@ -140,7 +152,7 @@ export async function RegisterPageContainer({
   );
 }
 
-/** Server Component: /cuenta/recuperar (mock: no email is sent). */
+/** Server Component: /cuenta/recuperar. */
 export async function RecoverPageContainer({
   searchParams,
 }: AuthPageContainerProps) {
@@ -170,6 +182,87 @@ export async function RecoverPageContainer({
       }
     >
       <RecoverForm action={recoverAction} initialState={initialFormState()} />
+    </AuthPage>
+  );
+}
+
+function textParam(searchParams: SearchParams, name: string): string {
+  const value = searchParams[name];
+  return typeof value === "string" ? value : "";
+}
+
+/** Server Component: /cuenta/verificar?code=, the link of the first email. */
+export function VerifyEmailPageContainer({
+  searchParams,
+}: AuthPageContainerProps) {
+  const code = textParam(searchParams, "code");
+  const logInLink = (
+    <Link href={ACCOUNT_PATHS.logIn} className={linkClassName}>
+      {VERIFY_EMAIL_COPY.logIn}
+    </Link>
+  );
+  if (code === "") {
+    return (
+      <AuthPage
+        title={VERIFY_EMAIL_COPY.title}
+        notice={noticeFrom(searchParams, VERIFY_EMAIL_NOTICES)}
+      >
+        <div className="flex flex-col gap-4">
+          {searchParams[NOTICE_PARAM] ? null : (
+            <Text>{VERIFY_EMAIL_COPY.invalid}</Text>
+          )}
+          <p>{logInLink}</p>
+        </div>
+      </AuthPage>
+    );
+  }
+  return (
+    <AuthPage
+      title={VERIFY_EMAIL_COPY.title}
+      description={VERIFY_EMAIL_COPY.description}
+      notice={noticeFrom(searchParams, VERIFY_EMAIL_NOTICES)}
+      footer={<p>{logInLink}</p>}
+    >
+      <form action={confirmEmailAction}>
+        <input type="hidden" name="code" value={code} />
+        <Button type="submit" size="lg" className="w-full">
+          {VERIFY_EMAIL_COPY.submit}
+        </Button>
+      </form>
+    </AuthPage>
+  );
+}
+
+/** Server Component: /cuenta/restablecer?token=&email=, the reset link. */
+export function ResetPasswordPageContainer({
+  searchParams,
+}: AuthPageContainerProps) {
+  const token = textParam(searchParams, "token");
+  return (
+    <AuthPage
+      title={RESET_PASSWORD_COPY.title}
+      description={token === "" ? undefined : RESET_PASSWORD_COPY.description}
+      footer={
+        <p>
+          <Link href={ACCOUNT_PATHS.recover} className={linkClassName}>
+            {RESET_PASSWORD_COPY.requestAnother}
+          </Link>
+        </p>
+      }
+    >
+      {token === "" ? (
+        <Text>
+          {RESET_PASSWORD_COPY.invalidLink.title}.{" "}
+          {RESET_PASSWORD_COPY.invalidLink.message}
+        </Text>
+      ) : (
+        <ResetPasswordForm
+          action={resetPasswordAction}
+          initialState={initialFormState()}
+          token={token}
+          email={textParam(searchParams, "email")}
+        />
+      )}
     </AuthPage>
   );
 }

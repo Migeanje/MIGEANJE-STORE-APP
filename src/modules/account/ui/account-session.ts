@@ -3,12 +3,8 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { cache } from "react";
-import { getSignedInAccount } from "@/modules/account/application/sessions";
 import type { CustomerAccount } from "@/modules/account/domain/customer-account";
-import {
-  getCustomerAccounts,
-  getSessionStore,
-} from "@/modules/account/infrastructure";
+import { getAccountAuth } from "@/modules/account/infrastructure";
 import { readSessionToken } from "@/modules/account/infrastructure/session-cookie";
 import { logInHref } from "./account-paths";
 
@@ -23,11 +19,7 @@ export const loadSignedInAccount = cache(
     const token = await readSessionToken();
     // A guest has no session: nothing to ask the backend.
     if (!token) return null;
-    return getSignedInAccount(
-      { accounts: getCustomerAccounts(), sessions: getSessionStore() },
-      token,
-      new Date(),
-    );
+    return getAccountAuth().currentAccount(token, new Date());
   },
 );
 

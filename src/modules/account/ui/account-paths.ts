@@ -4,6 +4,9 @@ export const ACCOUNT_PATHS = {
   logIn: "/cuenta/ingresar",
   register: "/cuenta/registro",
   recover: "/cuenta/recuperar",
+  /** The links of the API's emails (its `src/emails/links.ts`). */
+  verifyEmail: "/cuenta/verificar",
+  resetPassword: "/cuenta/restablecer",
   profile: "/cuenta/perfil",
   addresses: "/cuenta/direcciones",
   orders: "/cuenta/pedidos",
@@ -28,6 +31,8 @@ const AUTH_PATHS: readonly string[] = [
   ACCOUNT_PATHS.logIn,
   ACCOUNT_PATHS.register,
   ACCOUNT_PATHS.recover,
+  ACCOUNT_PATHS.verifyEmail,
+  ACCOUNT_PATHS.resetPassword,
 ];
 /** C0 controls, DEL and C1 controls (URL parsers drop tabs and newlines). */
 function hasControlCharacter(value: string): boolean {
@@ -112,7 +117,8 @@ export function registerHref(returnTo?: string | null): string {
 
 /** `path?aviso=<key>`: the page shows the matching confirmation. */
 export function withNotice(path: string, notice: string): string {
-  return `${path}?${new URLSearchParams({ [NOTICE_PARAM]: notice })}`;
+  const separator = path.includes("?") ? "&" : "?";
+  return `${path}${separator}${new URLSearchParams({ [NOTICE_PARAM]: notice })}`;
 }
 
 /** The notice of `?aviso=` when it is one of `notices`, else null. */

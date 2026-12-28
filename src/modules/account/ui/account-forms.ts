@@ -36,6 +36,10 @@ export const RECOVER_FIELDS = ["email"] as const;
 export type RecoverField = (typeof RECOVER_FIELDS)[number];
 export type RecoverFormState = FormState<RecoverField>;
 
+export const RESET_PASSWORD_FIELDS = ["password"] as const;
+export type ResetPasswordField = (typeof RESET_PASSWORD_FIELDS)[number];
+export type ResetPasswordFormState = FormState<ResetPasswordField>;
+
 export const PROFILE_FIELDS = ["firstName", "lastName", "phone"] as const;
 export type ProfileField = (typeof PROFILE_FIELDS)[number];
 export type ProfileFormState = FormState<ProfileField>;
@@ -104,24 +108,23 @@ export const logInFormSchema = z.object({
   password: z.string().min(1, ACCOUNT_MESSAGES.passwordRequired).max(1024),
 });
 
+const newPasswordField = z
+  .string()
+  .min(1, ACCOUNT_MESSAGES.newPasswordRequired)
+  .superRefine((password, ctx) => {
+    const failed = failedPasswordRules(password);
+    if (failed.length > 0) {
+      ctx.addIssue({ code: "custom", message: passwordRulesMessage(failed) });
+    }
+  });
+
 export const registerFormSchema = z
   .object({
     firstName: firstNameField,
     lastName: lastNameField,
     email: emailField,
     phone: optionalPhoneField,
-    password: z
-      .string()
-      .min(1, ACCOUNT_MESSAGES.newPasswordRequired)
-      .superRefine((password, ctx) => {
-        const failed = failedPasswordRules(password);
-        if (failed.length > 0) {
-          ctx.addIssue({
-            code: "custom",
-            message: passwordRulesMessage(failed),
-          });
-        }
-      }),
+    password: newPasswordField,
     acceptTerms: z
       .unknown()
       .refine((value) => value === "si" || value === true, {
@@ -131,6 +134,8 @@ export const registerFormSchema = z
   .transform(({ acceptTerms: _accepted, ...account }) => account);
 
 export const recoverFormSchema = z.object({ email: emailField });
+
+export const resetPasswordFormSchema = z.object({ password: newPasswordField });
 
 export const profileFormSchema = z.object({
   firstName: firstNameField,

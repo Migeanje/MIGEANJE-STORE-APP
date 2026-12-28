@@ -70,6 +70,16 @@ export const LOG_IN_COPY = {
     message:
       "Por tu seguridad pausamos los ingresos desde tu conexión. Espera unos minutos y vuelve a intentarlo.",
   } satisfies FormError,
+  unverified: {
+    title: "Confirma tu correo para ingresar",
+    message:
+      "Busca en tu correo el enlace para confirmar tu cuenta, ábrelo y vuelve a ingresar. Vence en 15 minutos. Si no lo encuentras, revisa tu correo no deseado o ingresa de nuevo en unos minutos para recibir otro.",
+  } satisfies FormError,
+  incomplete: {
+    title: "Termina de crear tu cuenta",
+    message:
+      "Tu registro quedó a medias. Crea tu cuenta de nuevo con este mismo correo y contraseña para terminarlo.",
+  } satisfies FormError,
   failure: {
     title: "No pudimos ingresar",
     message: "Tuvimos un problema. Inténtalo de nuevo en unos minutos.",
@@ -107,6 +117,9 @@ export const REGISTER_COPY = {
   } satisfies FormError,
 } as const;
 
+/** The rules, under a new password field. */
+export const PASSWORD_HINT = `${REGISTER_COPY.passwordRulesTitle} ${PASSWORD_RULE_LABELS.length}, ${PASSWORD_RULE_LABELS.letter} y ${PASSWORD_RULE_LABELS.digit}.`;
+
 export const RECOVER_COPY = {
   title: "Recupera tu contraseña",
   description:
@@ -118,6 +131,38 @@ export const RECOVER_COPY = {
   demoNote:
     "Modo demostración: no enviamos correos. Si olvidaste la contraseña de la cuenta de demostración, está en la página de ingreso.",
   backToLogIn: "Volver a ingresar",
+  failure: {
+    title: "No pudimos enviar el correo",
+    message: "Tuvimos un problema. Inténtalo de nuevo en unos minutos.",
+  } satisfies FormError,
+} as const;
+
+export const VERIFY_EMAIL_COPY = {
+  title: "Confirma tu correo",
+  description:
+    "Con este paso activas tu cuenta y comprobamos que el correo es tuyo.",
+  submit: "Confirmar mi correo",
+  /** DRAFT. The link is incomplete, expired or used. */
+  invalid:
+    "Este enlace ya no sirve: venció o ya se usó. Ingresa con tu correo y contraseña; si todavía falta confirmarlo, te enviaremos otro enlace.",
+  logIn: "Ir a ingresar",
+} as const;
+
+export const RESET_PASSWORD_COPY = {
+  title: "Crea una nueva contraseña",
+  description: "La usarás desde ahora para ingresar a tu cuenta.",
+  passwordLabel: "Nueva contraseña",
+  submit: "Guardar contraseña",
+  requestAnother: "Pedir otro enlace",
+  invalidLink: {
+    title: "Este enlace ya no sirve",
+    message:
+      "Venció o ya se usó. Pide otro para crear tu nueva contraseña; cada enlace dura 15 minutos.",
+  } satisfies FormError,
+  failure: {
+    title: "No pudimos guardar tu contraseña",
+    message: "Tuvimos un problema. Inténtalo de nuevo en unos minutos.",
+  } satisfies FormError,
 } as const;
 
 export const PROFILE_COPY = {
@@ -249,9 +294,20 @@ export const ACCOUNT_NOTICES = {
 export const AUTH_NOTICES = {
   "sesion-cerrada": "Cerraste tu sesión.",
   "sesion-requerida": "Ingresa a tu cuenta para continuar.",
+  "confirma-tu-correo":
+    "Creamos tu cuenta. Busca en tu correo el enlace para confirmarla y luego ingresa aquí. Vence en 15 minutos; si no te llega, ingresa y te enviaremos otro.",
+  "correo-confirmado": "Confirmamos tu correo. Ya puedes ingresar.",
+  "contrasena-cambiada":
+    "Cambiamos tu contraseña y cerramos tus sesiones abiertas. Ingresa con la nueva.",
 } as const;
 
 export type AccountNotice = keyof typeof ACCOUNT_NOTICES;
+
+export const VERIFY_EMAIL_NOTICES = {
+  "enlace-vencido": VERIFY_EMAIL_COPY.invalid,
+  "no-confirmado":
+    "No pudimos confirmar tu correo por un problema nuestro. Inténtalo de nuevo en unos minutos.",
+} as const;
 
 export const RECOVER_NOTICES = {
   "correo-enviado": RECOVER_COPY.sent,

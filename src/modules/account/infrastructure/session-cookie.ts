@@ -5,8 +5,9 @@ import { cookies } from "next/headers";
 
 export const SESSION_COOKIE = "mg_session";
 
-// A sanity check before any lookup: base64url-ish, bounded length.
-const TOKEN_SHAPE = /^[\w.~-]{16,512}$/;
+// A sanity check before any lookup: base64url (mock) or the percent-encoded
+// value of Medusa's cookie, bounded. Safe inside a Cookie header.
+const TOKEN_SHAPE = /^[\w.~%-]{16,512}$/;
 
 /**
  * httpOnly (no script can read it), SameSite=Lax, Secure in production,

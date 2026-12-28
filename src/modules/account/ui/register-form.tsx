@@ -10,7 +10,7 @@ import { Input } from "@/shared/ui/atoms/input";
 import { CheckboxField } from "@/shared/ui/molecules/checkbox-field";
 import { ErrorSummary } from "@/shared/ui/molecules/error-summary";
 import { FormField } from "@/shared/ui/molecules/form-field";
-import { PASSWORD_RULE_LABELS, REGISTER_COPY } from "./account-copy";
+import { PASSWORD_HINT, REGISTER_COPY } from "./account-copy";
 import {
   REGISTER_FIELDS,
   type RegisterField,
@@ -43,8 +43,6 @@ const registerResolver = zodResolver(registerFormSchema) as Resolver<
   unknown,
   unknown
 >;
-
-const PASSWORD_HINT = `${REGISTER_COPY.passwordRulesTitle} ${PASSWORD_RULE_LABELS.length}, ${PASSWORD_RULE_LABELS.letter} y ${PASSWORD_RULE_LABELS.digit}.`;
 
 const linkClassName =
   "underline underline-offset-4 hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";

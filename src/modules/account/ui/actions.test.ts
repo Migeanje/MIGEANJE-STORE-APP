@@ -1,7 +1,9 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { AccountAuth } from "@/modules/account/application/ports";
 import { getSignedInAccount } from "@/modules/account/application/sessions";
 import {
+  getAccountAuth,
   getCustomerAccounts,
   getSessionStore,
 } from "@/modules/account/infrastructure";
@@ -9,6 +11,7 @@ import { DEMO_ACCOUNT } from "@/modules/account/infrastructure/fixtures/demo-acc
 import { SESSION_COOKIE } from "@/modules/account/infrastructure/session-cookie";
 import { initialFormState } from "@/modules/checkout/ui/checkout-forms";
 import {
+  confirmEmailAction,
   deleteAddressAction,
   logInAction,
   logOutAction,
@@ -16,6 +19,7 @@ import {
   recoverAction,
   registerAction,
   removeFavoriteAction,
+  resetPasswordAction,
   saveAddressAction,
   setDefaultAddressAction,
   toggleFavoriteAction,
@@ -33,9 +37,19 @@ vi.mock("@/modules/account/infrastructure", async (importOriginal) => {
   const { createScryptPasswordHasher } = await import(
     "@/modules/account/infrastructure/scrypt-password-hasher"
   );
+  const { createLocalAccountAuth } = await import(
+    "@/modules/account/application/local-account-auth"
+  );
   return {
     ...original,
-    getPasswordHasher: () => createScryptPasswordHasher({ cost: 1024 }),
+    getAccountAuth: vi.fn(() =>
+      createLocalAccountAuth({
+        accounts: original.getCustomerAccounts(),
+        hasher: createScryptPasswordHasher({ cost: 1024 }),
+        sessions: original.getSessionStore(),
+        attempts: original.getLoginAttempts(),
+      }),
+    ),
   };
 });
 
@@ -476,5 +490,149 @@ describe("favorites", () => {
       form({ slug: "<script>", favorito: "si" }),
     );
     expect(state).toMatchObject({ favorite: false, tone: "error" });
+  });
+});
+
+describe("with a backend that verifies emails", () => {
+  function use(overrides: Partial<AccountAuth>) {
+    vi.mocked(getAccountAuth).mockReturnValueOnce({
+      ...getAccountAuth(),
+      ...overrides,
+    });
+  }
+
+  it("asks a new customer to confirm the email, keeping where they were going", async () => {
+    jar.clear();
+    use({ register: async () => ({ ok: true, issued: null }) });
+
+    await expect(
+      registerAction(
+        initialFormState(),
+        form({
+          firstName: "Ana",
+          lastName: "Pérez",
+          email: "ana@correo.pe",
+          phone: "",
+          password: "Clave-2026",
+          acceptTerms: "si",
+          volver: "/carrito",
+        }),
+      ),
+    ).rejects.toThrow(
+      "NEXT_REDIRECT:/cuenta/ingresar?volver=%2Fcarrito&aviso=confirma-tu-correo",
+    );
+    expect(jar.has(SESSION_COOKIE)).toBe(false);
+  });
+
+  it("explains that the email is not confirmed yet", async () => {
+    use({ logIn: async () => ({ ok: false, reason: "email_unverified" }) });
+
+    expect(
+      await logInAction(initialFormState(), form(DEMO_LOG_IN)),
+    ).toMatchObject({
+      values: { email: DEMO_LOG_IN.email },
+      formError: { title: "Confirma tu correo para ingresar" },
+    });
+  });
+
+  it.each([
+    [true, "/cuenta/ingresar?aviso=correo-confirmado"],
+    [false, "/cuenta/verificar?aviso=enlace-vencido"],
+  ])("confirms the email (%s)", async (confirmed, path) => {
+    const confirmEmail = vi.fn(async () => confirmed);
+    use({ confirmEmail });
+
+    await expect(confirmEmailAction(form({ code: "abc" }))).rejects.toThrow(
+      `NEXT_REDIRECT:${path}`,
+    );
+    expect(confirmEmail).toHaveBeenCalledWith("abc");
+  });
+
+  it("keeps the link when confirming fails for another reason", async () => {
+    vi.spyOn(console, "error").mockImplementationOnce(() => {});
+    use({
+      confirmEmail: async () => {
+        throw new Error("down");
+      },
+    });
+
+    await expect(confirmEmailAction(form({ code: "a b" }))).rejects.toThrow(
+      "NEXT_REDIRECT:/cuenta/verificar?code=a+b&aviso=no-confirmado",
+    );
+  });
+
+  it("tells how to finish a registration that stopped halfway", async () => {
+    use({
+      logIn: async () => ({ ok: false, reason: "registration_incomplete" }),
+    });
+
+    expect(
+      await logInAction(initialFormState(), form(DEMO_LOG_IN)),
+    ).toMatchObject({ formError: { title: "Termina de crear tu cuenta" } });
+  });
+
+  it("signs this browser out even when the backend fails", async () => {
+    jar.set(SESSION_COOKIE, "a-session-token-of-ana");
+    setCookie.mockClear();
+    vi.spyOn(console, "error").mockImplementationOnce(() => {});
+    use({
+      logOut: async () => {
+        throw new Error("down");
+      },
+    });
+
+    await expect(logOutAction()).rejects.toThrow("aviso=sesion-cerrada");
+    expect(setCookie).toHaveBeenCalledWith(
+      SESSION_COOKIE,
+      "",
+      expect.objectContaining({ maxAge: 0 }),
+    );
+  });
+
+  it("sets a new password from the link, and explains one that expired", async () => {
+    const fields = { password: "Nueva-2026", token: "jwt", email: "a@b.pe" };
+    const resetPassword = vi.fn(async () => true);
+    use({ resetPassword });
+
+    await expect(
+      resetPasswordAction(initialFormState(), form(fields)),
+    ).rejects.toThrow(
+      "NEXT_REDIRECT:/cuenta/ingresar?aviso=contrasena-cambiada",
+    );
+    expect(resetPassword).toHaveBeenCalledWith(fields);
+
+    use({ resetPassword: async () => false });
+    expect(await resetPasswordAction(initialFormState(), form(fields))).toEqual(
+      {
+        values: {},
+        errors: {},
+        formError: expect.objectContaining({
+          title: "Este enlace ya no sirve",
+        }),
+        attempt: 1,
+      },
+    );
+  });
+
+  it("refuses a weak new password before asking the backend", async () => {
+    const state = await resetPasswordAction(
+      initialFormState(),
+      form({ password: "corta", token: "jwt", email: "a@b.pe" }),
+    );
+
+    expect(state.errors.password).toContain("Tu contraseña necesita");
+  });
+
+  it("answers a failure to send the reset email without saying more", async () => {
+    vi.spyOn(console, "error").mockImplementationOnce(() => {});
+    use({
+      requestPasswordReset: async () => {
+        throw new Error("down");
+      },
+    });
+
+    expect(
+      await recoverAction(initialFormState(), form({ email: "a@b.pe" })),
+    ).toMatchObject({ formError: { title: "No pudimos enviar el correo" } });
   });
 });

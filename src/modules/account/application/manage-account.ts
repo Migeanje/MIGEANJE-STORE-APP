@@ -14,7 +14,7 @@ import {
   setDefaultAddress,
   updateProfile,
 } from "@/modules/account/domain/customer-account";
-import type { CustomerAccountRepository } from "./ports";
+import type { CustomerAccountStore } from "./ports";
 
 /*
  * Changes a signed-in customer makes to their own account. The account id
@@ -29,7 +29,7 @@ export type AccountChangeResult<R extends string> =
   | { ok: false; reason: "not_found" | R };
 
 async function change<R extends string>(
-  accounts: CustomerAccountRepository,
+  accounts: CustomerAccountStore,
   accountId: string,
   apply: (account: CustomerAccount) => CustomerAccount | R | "not_found",
 ): Promise<AccountChangeResult<R>> {
@@ -42,7 +42,7 @@ async function change<R extends string>(
 }
 
 export function updateCustomerProfile(
-  accounts: CustomerAccountRepository,
+  accounts: CustomerAccountStore,
   accountId: string,
   changes: ProfileChanges,
 ): Promise<AccountChangeResult<never>> {
@@ -59,7 +59,7 @@ export type AddressInput = Omit<AccountAddress, "id"> & {
 
 /** Adds or edits an address of the address book. */
 export function saveAddress(
-  accounts: CustomerAccountRepository,
+  accounts: CustomerAccountStore,
   accountId: string,
   { id, makeDefault, ...fields }: AddressInput,
   newId: () => string = randomUUID,
@@ -77,7 +77,7 @@ export function saveAddress(
 }
 
 export function deleteAddress(
-  accounts: CustomerAccountRepository,
+  accounts: CustomerAccountStore,
   accountId: string,
   addressId: string,
 ): Promise<AccountChangeResult<never>> {
@@ -87,7 +87,7 @@ export function deleteAddress(
 }
 
 export function makeDefaultAddress(
-  accounts: CustomerAccountRepository,
+  accounts: CustomerAccountStore,
   accountId: string,
   addressId: string,
 ): Promise<AccountChangeResult<never>> {
@@ -100,7 +100,7 @@ export function makeDefaultAddress(
 
 /** Saves (`favorite` true) or removes a product from the favorites. */
 export function setFavorite(
-  accounts: CustomerAccountRepository,
+  accounts: CustomerAccountStore,
   accountId: string,
   slug: string,
   favorite: boolean,

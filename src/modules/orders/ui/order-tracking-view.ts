@@ -72,7 +72,9 @@ const DATE_FORMAT = new Intl.DateTimeFormat("es-PE", {
 });
 
 /** The Lima date an order was placed: "2 de octubre de 2026". */
-export function orderPlacedOn(order: Order): TrackedOrder["placedOn"] {
+export function orderPlacedOn(
+  order: Pick<Order, "placedAt">,
+): TrackedOrder["placedOn"] {
   const date = limaDate(new Date(order.placedAt));
   return {
     label: DATE_FORMAT.format(new Date(`${date}T00:00:00Z`)),
