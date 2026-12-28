@@ -21,7 +21,7 @@ Delivery: one slice at a time, branch from `main` → PR → the owner merges wi
 - [x] T1 (S1–S3) Medusa client, configuration and price conversion. Route: inline. Commit 19ca750.
 - [x] T2 (S1–S3) Products without a price (Apple line, ADR 0007): domain, views and UI. Route: inline. Commit 5b18f35.
 - [x] T3 (S1–S3) Standard product, category and brand mapping. Route: inline. Commit 5f2bf7f.
-- [ ] T4 (S1–S3) Catalog repository, composition root and caching: written. Live check pending: API PR #18 merged and the API restarted on it, plus the owner's `MEDUSA_*` variables.
+- [x] T4 (S1–S3) Catalog repository, composition root, caching, live check. Route: inline. Commit df36eab, plus the live-check fixes.
 - [ ] T5 (S4) Cart. Depends on availability (#855); server limits in #856.
 - [ ] T6 (S5) Account, email verification, favorites. The address book needs `GET /store/ubigeo` (#857).
 - [ ] T7 (S6) Checkout with simulated Culqi. BLOCKED: #857.
@@ -41,3 +41,7 @@ Delivery: one slice at a time, branch from `main` → PR → the owner merges wi
 - L9 (2026-12-27). T4 written against the contract of API PR #18 (branch feat/f3c-catalog-read-routes @ 569810b, read in the code, open). Until the procurement module exists that route answers `unavailable` for backorder variants, so the 7 backorder products read "Agotado" with `DATA_SOURCE=medusa`.
 - L10. With `DATA_SOURCE=medusa` the cart, account, checkout, orders and complaints modules still throw: the store is only usable end to end once their slices land. Keep `mock` until then.
 - L11 (2026-12-27). Full suite 2,202 tests, lint and typecheck pass with T4. `pnpm build` not repeated after T4 (low memory on the machine): run it before the PR.
+- L12 (2026-12-27), owner: "seguimos con tu orden ORIGINAL de porciones (catálogo → carrito → cuenta → checkout → pedidos → reclamos). El cambio de orden de la #860 queda sin efecto." and "Te autorizo a pushear tus ramas de trabajo a origin [...] nada de force push, no mergees y no toques otros repos. Abrí el PR (o pasame el link) y yo lo mergeo con squash."
+- L13. Live check against API main @ b64adba (PR #18). Every product was compared with the fixtures: 19 products, 56 variants, same order, prices (Apple has none), specs, categories, brands and texts. Differences: option keys (derived from titles), criteria order in two expert reviews (the API uses the category rubric's), and availability of the backorder products (L9).
+- L14. The live check found two defects, fixed test-first: options came in arbitrary order (now from the variant title), and pages without a cart or session cookie still built those adapters, which broke the product page and `next build` under `medusa`.
+- L15. `pnpm build` passes with `medusa` and with `mock`. Confirms L6: `calculated_price` is absent for Apple, `variant_rank` is 0 for every seeded variant and Medusa answers them in creation order.
