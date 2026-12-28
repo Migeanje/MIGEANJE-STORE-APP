@@ -170,11 +170,14 @@ export function createMedusaCheckoutPayments({
     return { collectionId: collection.id, sessionId: session.id };
   }
 
-  async function complete(cartId: string): Promise<PaymentOutcome | null> {
+  async function complete(
+    cartId: string,
+    headers: Record<string, string>,
+  ): Promise<PaymentOutcome | null> {
     const answer = await client.post(`/store/carts/${cartId}/complete`, {
       schema: completionSchema,
       body: {},
-      headers: await clientHeaders(),
+      headers,
       timeoutMs: COMPLETE_TIMEOUT_MS,
     });
     if (answer.type !== "order") return null;
@@ -191,12 +194,15 @@ export function createMedusaCheckoutPayments({
    * After no clear answer. The session may still show an earlier attempt, so
    * nothing in it counts as this one's result: only an order does.
    */
-  async function afterNoAnswer(cartId: string): Promise<PaymentOutcome> {
+  async function afterNoAnswer(
+    cartId: string,
+    headers: Record<string, string>,
+  ): Promise<PaymentOutcome> {
     try {
       const cart = await readCart(cartId);
       // Completing a completed cart answers its order and charges nothing.
       if (cart.completed_at !== null) {
-        return (await complete(cartId)) ?? { kind: "pending" };
+        return (await complete(cartId, headers)) ?? { kind: "pending" };
       }
     } catch {
       // Still unknown.
@@ -268,6 +274,8 @@ export function createMedusaCheckoutPayments({
           `Medusa would charge ${medusaTotal}, the customer saw ${total}.`,
         );
       }
+      // Before the token: failing here charges nothing.
+      const headers = await clientHeaders();
       const { collectionId, sessionId } = await openSession(
         cartId,
         cart,
@@ -298,10 +306,12 @@ export function createMedusaCheckoutPayments({
       };
       // From here on a charge may exist.
       try {
-        return (
-          (await complete(cartId)) ??
-          (await afterRefusal(cartId, attempt, null))
-        );
+        const outcome = await complete(cartId, headers);
+        if (outcome) return outcome;
+        // Every refusal is a 400. A 200 without an order is a payment Medusa
+        // could not record: the session cannot be trusted either.
+        logPayment("payment_without_order", { cartId, sessionId });
+        return { kind: "pending" };
       } catch (error) {
         const refused =
           error instanceof MedusaRequestError &&
@@ -313,7 +323,7 @@ export function createMedusaCheckoutPayments({
             cartId,
             failure: error instanceof Error ? error.message : "unknown error",
           });
-          return afterNoAnswer(cartId);
+          return afterNoAnswer(cartId, headers);
         }
         if (error.status === 429) return { kind: "too_many_attempts" };
         switch (error.code) {

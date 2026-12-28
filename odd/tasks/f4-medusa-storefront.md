@@ -26,7 +26,7 @@ Delivery: one slice at a time, branch from `main` → PR → the owner merges wi
 - [x] T6a (S5) Account: sign in and out, registration, email verification, password reset, profile, favorites, "Mis pedidos". Route: inline. Branch `feat/f4-account-medusa`.
 - [x] T6b (S5) Address book. Route: inline. Branch `feat/f4-address-book-medusa`.
 - [x] T7a (S6) Checkout steps: contact, receipt, shipping rates. Route: inline. Branch `feat/f4-checkout-steps-medusa`.
-- [ ] T7b (S6) Payment with simulated Culqi: token in the browser, session, complete, pending notice, 3DS. High risk (money): verifier.
+- [x] T7b (S6) Payment with simulated Culqi: token in the browser, session, complete, pending notice, 3DS. High risk (money): reviewed and verified. Route: inline. Branch `feat/f4-payment-medusa`.
 - [ ] T8 (S7) Orders, confirmation, tracking.
 - [ ] T9 (S8) Complaints and "En importación". BLOCKED: F3c.
 
@@ -75,3 +75,7 @@ Delivery: one slice at a time, branch from `main` → PR → the owner merges wi
 - L41. Residual: if the browser reloads while the first completion still runs, nothing here knows about it; the API's cart lock and charge lookup prevent the second charge (checked live with two tabs, L37). When the charge is given back, the API answers 500 and the customer sees the pending notice.
 - L42 (2026-12-28). Correction round checked live against API main @ 374a331 and the simulator: an old decline disappears next to a new field error; 3DS places the order (MG-2026-000011); an uncertain payment keeps the notice after a reload; an answer cut off after the charge shows the notice, one charge and one order, and a reload finds an empty cart. For slice 5: that customer has no way to see the order except the email.
 - L43. The independent verifier was stopped again without a result (usage limit). Pending before the PR: that verification (S6, read-only), then push and PR of T7b.
+- L44 (2026-12-28). Independent verification of S6 (read-only, by reading): pass, no blocker, no path to a double charge or to an unseen total. Behavior against real Culqi stays unverified.
+- L45. Fixed from it, test-first (2 RED): the customer's identity is resolved before the token is sent, so a missing `STOREFRONT_SERVER_SECRET` is an error and not a false "Ya registramos un pago"; a 200 without an order is `pending` (every refusal is a 400, API ADR 0005 F3b 4). Four more tests pin existing behavior: unreadable cart, lost order, session for another amount, several shipping options.
+- L46. Left as they are: a session that stays `unknown` with no charge blocks its cart until someone settles it (by design in ADR 0005; the reconciliation job does not exist yet: request to F3c). Paying while offline shows the notice until a reload (safe side). For T8: a cart completed from another tab, or during a reload, sends the customer to an empty cart instead of the order.
+- L47. The local full suite was stopped by the system (low memory, the API suite running at the same time). It last passed at 34ccb48; after the L45 change only the orders and route tests ran locally, and CI runs the full suite on the PR.

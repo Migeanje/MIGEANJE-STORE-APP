@@ -26,6 +26,11 @@ type State = {
   collection: { id: string; sessions: Session[] } | null;
   /** What the cart costs once its shipping is chosen again. */
   repricedTotal?: number;
+  shippingOptions?: number;
+  /** What a new payment session is made for, when it is not the total. */
+  sessionAmount?: number;
+  /** The cart can no longer be read. */
+  unreadable?: boolean;
 };
 
 const refuse = (status: number, code?: string) =>
@@ -59,6 +64,7 @@ const settle =
 function setup(
   completions: Completion[] = [place],
   initial: Partial<State> = {},
+  clientHeaders = async () => ({ "x-forwarded-for": "190.12.3.4" }),
 ) {
   const state: State = {
     completed: false,
@@ -85,7 +91,7 @@ function setup(
     calls.push({ route, body, headers: new Headers(init?.headers) });
     switch (route) {
       case `GET /store/carts/${CART}`:
-        return Response.json({ cart: cart() });
+        return state.unreadable ? refuse(500) : Response.json({ cart: cart() });
       case "POST /store/payment-collections":
         state.collection = { id: "paycol_1", sessions: [] };
         return Response.json({
@@ -97,7 +103,9 @@ function setup(
           id: `payses_new${sessions}`,
           provider_id: "pp_culqi_culqi",
           status: "pending",
-          data: { amount_cents: Math.round(state.total * 100) },
+          data: {
+            amount_cents: state.sessionAmount ?? Math.round(state.total * 100),
+          },
         };
         if (state.collection) state.collection.sessions = [session];
         return Response.json({
@@ -105,7 +113,12 @@ function setup(
         });
       }
       case "GET /store/shipping-options":
-        return Response.json({ shipping_options: [{ id: "so_1" }] });
+        return Response.json({
+          shipping_options: Array.from(
+            { length: state.shippingOptions ?? 1 },
+            (_, index) => ({ id: `so_${index + 1}` }),
+          ),
+        });
       case `POST /store/carts/${CART}/shipping-methods`:
         state.total = state.repricedTotal ?? state.total;
         return Response.json({ cart: cart() });
@@ -127,7 +140,7 @@ function setup(
   return {
     payments: createMedusaCheckoutPayments({
       client,
-      clientHeaders: async () => ({ "x-forwarded-for": "190.12.3.4" }),
+      clientHeaders,
     }),
     state,
     calls,
@@ -338,6 +351,19 @@ describe("pay", () => {
       ).toEqual({ option_id: "so_1" });
     });
 
+    it("does not guess between several shipping options", async () => {
+      const { payments, calls } = setup([], {
+        total: 194.9,
+        repricedTotal: 199.9,
+        shippingOptions: 2,
+      });
+
+      await expect(payments.pay(REQUEST)).rejects.toThrow("19490");
+      expect(calls.map(({ route }) => route).join()).not.toContain(
+        "shipping-methods",
+      );
+    });
+
     it("charges nothing if it does not", async () => {
       const { payments, completed } = setup([], { total: 194.9 });
 
@@ -356,7 +382,66 @@ describe("pay", () => {
     });
   });
 
+  it("charges nothing when it cannot say who is paying", async () => {
+    const { payments, calls } = setup([], {}, async () => {
+      throw new Error("STOREFRONT_SERVER_SECRET is missing");
+    });
+
+    // Certain, so an error: never "you may have paid".
+    await expect(payments.pay(REQUEST)).rejects.toThrow("is missing");
+    expect(calls.map(({ route }) => route).join()).not.toContain("payses_");
+  });
+
+  it("charges nothing with a session for another amount", async () => {
+    const { payments, completed } = setup([], { sessionAmount: 100 });
+
+    await expect(payments.pay(REQUEST)).rejects.toThrow("no payment session");
+    expect(completed()).toHaveLength(0);
+  });
+
   describe("when completing gives no clear answer", () => {
+    // Every refusal is a 400. This is a charge Medusa failed to record.
+    it("is pending after a 200 without an order", async () => {
+      const { payments } = setup(
+        [() => Response.json({ type: "cart", cart: {} })],
+        withSession("error", {
+          charge_status: "declined",
+          decline_reason: "declined",
+        }),
+      );
+
+      expect(await payments.pay(REQUEST)).toEqual({ kind: "pending" });
+    });
+
+    it.each([
+      ["a refusal", () => refuse(400, "something_new")],
+      ["a 500", () => refuse(500)],
+    ])(
+      "is pending when the cart cannot be read after %s",
+      async (_, answer) => {
+        const { payments } = setup([
+          (state) => {
+            state.unreadable = true;
+            return answer();
+          },
+        ]);
+
+        expect(await payments.pay(REQUEST)).toEqual({ kind: "pending" });
+      },
+    );
+
+    it("is pending when the order of a completed cart does not arrive", async () => {
+      const { payments } = setup([
+        (state) => {
+          state.completed = true;
+          return refuse(500);
+        },
+        () => refuse(500),
+      ]);
+
+      expect(await payments.pay(REQUEST)).toEqual({ kind: "pending" });
+    });
+
     const lost: Completion = () => {
       throw new TypeError("fetch failed");
     };
