@@ -45,7 +45,9 @@ export interface AccountAuth {
           | "invalid_credentials"
           | "too_many_attempts"
           /** Right password; a new confirmation link was requested. */
-          | "email_unverified";
+          | "email_unverified"
+          /** Right password, but registering stopped halfway: do it again. */
+          | "registration_incomplete";
       }
   >;
   register(request: RegisterRequest): Promise<
@@ -53,7 +55,7 @@ export interface AccountAuth {
     | { ok: true; issued: OpenedSession | null }
     | { ok: false; reason: "email_taken" | "too_many_attempts" }
   >;
-  /** False for a code that is unknown, expired or used. */
+  /** False for a code that is unknown, expired or used; throws otherwise. */
   confirmEmail(code: string): Promise<boolean>;
   /** Emails a reset link if the account exists; never says whether it does. */
   requestPasswordReset(email: string): Promise<void>;

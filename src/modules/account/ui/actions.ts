@@ -157,6 +157,7 @@ export async function logInAction(
       too_many_attempts: LOG_IN_COPY.tooManyAttempts,
       invalid_credentials: LOG_IN_COPY.invalid,
       email_unverified: LOG_IN_COPY.unverified,
+      registration_incomplete: LOG_IN_COPY.incomplete,
     }[result.reason];
     return { values: echo, errors: {}, formError, attempt };
   }
@@ -265,7 +266,17 @@ export async function recoverAction(
  */
 export async function confirmEmailAction(formData: FormData): Promise<void> {
   const code = text(formData, "code");
-  const confirmed = code !== "" && (await getAccountAuth().confirmEmail(code));
+  let confirmed: boolean;
+  try {
+    confirmed = code !== "" && (await getAccountAuth().confirmEmail(code));
+  } catch (error) {
+    logFailure("Confirming an email", error);
+    // The code may still work: keep it for another try.
+    const query = new URLSearchParams({ code });
+    redirect(
+      withNotice(`${ACCOUNT_PATHS.verifyEmail}?${query}`, "no-confirmado"),
+    );
+  }
   redirect(
     confirmed
       ? withNotice(ACCOUNT_PATHS.logIn, "correo-confirmado")
@@ -317,9 +328,16 @@ export async function resetPasswordAction(
   redirect(withNotice(ACCOUNT_PATHS.logIn, "contrasena-cambiada"));
 }
 
-/** Ends this browser's session. */
+/**
+ * Ends this browser's session. The cookie goes even when the backend cannot
+ * end the session: on a shared computer nobody else may use it.
+ */
 export async function logOutAction(): Promise<void> {
-  await getAccountAuth().logOut(await readSessionToken());
+  try {
+    await getAccountAuth().logOut(await readSessionToken());
+  } catch (error) {
+    logFailure("Ending a session", error);
+  }
   await clearSessionToken();
   redirect(withNotice(ACCOUNT_PATHS.logIn, "sesion-cerrada"));
 }

@@ -6,6 +6,11 @@ import { customerOrderSummary, findCustomerOrders } from "./customer-orders";
 
 vi.mock("server-only", () => ({}));
 
+const session = vi.hoisted(() => ({ token: null as string | null }));
+vi.mock("@/modules/account/infrastructure/session-cookie", () => ({
+  readSessionToken: async () => session.token,
+}));
+
 afterEach(() => {
   vi.unstubAllEnvs();
 });
@@ -44,5 +49,48 @@ describe("findCustomerOrders", () => {
     vi.stubEnv("DATA_SOURCE", "mock");
 
     expect(await findCustomerOrders("nadie@correo.pe")).toEqual([]);
+  });
+});
+
+describe("findCustomerOrders with Medusa", () => {
+  it("lists the orders of the session, whatever email it gets", async () => {
+    vi.stubEnv("DATA_SOURCE", "medusa");
+    vi.stubEnv("MEDUSA_BACKEND_URL", "http://medusa.test");
+    vi.stubEnv("MEDUSA_PUBLISHABLE_KEY", "pk_test");
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () =>
+        Response.json({
+          count: 1,
+          orders: [
+            {
+              number: "MG-2026-000007",
+              created_at: "2026-12-28T03:00:00.000Z",
+              status: "reembolsado",
+              total: 199.9,
+              item_count: 1,
+            },
+          ],
+        }),
+      );
+
+    session.token = null;
+    expect(await findCustomerOrders("otro@correo.pe")).toEqual([]);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    session.token = "token";
+    expect(await findCustomerOrders("otro@correo.pe")).toEqual([
+      {
+        number: "MG-2026-000007",
+        // 22:00 of the day before in Lima.
+        placedOn: { label: "27 de diciembre de 2026", dateTime: "2026-12-27" },
+        status: "Reembolsado",
+        total: 19990,
+        itemCountLabel: "1 producto",
+        trackingHref: "/pedidos/seguimiento?numero=MG-2026-000007",
+        detailHref: "/checkout/confirmacion/MG-2026-000007",
+      },
+    ]);
+    fetchMock.mockRestore();
   });
 });

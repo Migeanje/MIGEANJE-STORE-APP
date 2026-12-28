@@ -29,6 +29,8 @@ const tokenSchema = z.object({ token: z.string() });
 const signInSchema = tokenSchema.extend({
   verification_required: z.boolean().optional(),
 });
+/** `actor_id` is the customer, empty for an identity without one. */
+const sessionSchema = z.object({ user: z.object({ actor_id: z.string() }) });
 const customerSchema = z.object({
   customer: z.object({
     id: z.string(),
@@ -144,7 +146,10 @@ export function createMedusaAccountAuth({
     for (const key of keys) attempts.recordFailure(key);
   };
 
-  /** Medusa's answer to the credentials, or null when they are wrong. */
+  /**
+   * Medusa's answer to the credentials: null when they are wrong,
+   * "throttled" when Medusa refuses to check them.
+   */
   async function checkCredentials(email: string, password: string) {
     try {
       return await client.post("/auth/customer/emailpass", {
@@ -154,6 +159,7 @@ export function createMedusaAccountAuth({
       });
     } catch (error) {
       if (hasStatus(error, 401)) return null;
+      if (hasStatus(error, 429)) return "throttled";
       throw error;
     }
   }
@@ -186,13 +192,14 @@ export function createMedusaAccountAuth({
     }
   }
 
+  /** Null, and no session, for an identity without a customer. */
   async function openSession(
     jwt: string,
     { now, previousToken }: Pick<LogInRequest, "now" | "previousToken">,
-  ): Promise<OpenedSession> {
+  ): Promise<OpenedSession | null> {
     let response: Response | undefined;
-    await client.post("/auth/session", {
-      schema: anything,
+    const { user } = await client.post("/auth/session", {
+      schema: sessionSchema,
       body: {},
       headers: bearer(jwt),
       onResponse: (answer) => {
@@ -200,6 +207,10 @@ export function createMedusaAccountAuth({
       },
     });
     const token = sessionTokenOf(response);
+    if (user.actor_id === "") {
+      await endSession(token);
+      return null;
+    }
     if (previousToken) {
       await endSession(previousToken).catch((error) =>
         logFailure("Ending the previous session", error),
@@ -220,14 +231,21 @@ export function createMedusaAccountAuth({
         recordFailure(clientKeys);
         return { ok: false, reason: "invalid_credentials" };
       }
+      if (answer === "throttled") {
+        return { ok: false, reason: "too_many_attempts" };
+      }
       if (answer.verification_required) {
         await sendVerification(email, answer.token);
         return { ok: false, reason: "email_unverified" };
       }
-      return { ok: true, issued: await openSession(answer.token, request) };
+      const issued = await openSession(answer.token, request);
+      return issued
+        ? { ok: true, issued }
+        : { ok: false, reason: "registration_incomplete" };
     },
 
-    async register({ clientKeys, email, password, ...person }) {
+    async register(request) {
+      const { clientKeys, email, password, ...person } = request;
       assertClientKeys(clientKeys);
       if (isBlocked(clientKeys)) {
         return { ok: false, reason: "too_many_attempts" };
@@ -258,17 +276,29 @@ export function createMedusaAccountAuth({
         }
         if (!hasStatus(error, 401)) throw error;
         // The email has an identity. If an earlier registration stopped
-        // before creating the customer, the same password finishes it.
+        // before creating the customer, the same password finishes it, also
+        // when the email was confirmed in between.
         const taken = { ok: false, reason: "email_taken" } as const;
         recordFailure(clientKeys);
         const existing = await checkCredentials(email, password);
-        if (!existing?.verification_required) return taken;
+        if (!existing || existing === "throttled") return taken;
         try {
           await createCustomer(existing.token);
         } catch (createError) {
           // 422: the customer exists, only the email is not confirmed yet.
-          if (hasStatus(createError, 422)) return taken;
+          // 400: a complete account.
+          if (hasStatus(createError, 422) || hasStatus(createError, 400)) {
+            return taken;
+          }
           throw createError;
+        }
+        if (!existing.verification_required) {
+          // The first token names no customer: sign in again.
+          const fresh = await checkCredentials(email, password);
+          if (!fresh || fresh === "throttled") {
+            throw new Error("Medusa refused the credentials it just accepted.");
+          }
+          return { ok: true, issued: await openSession(fresh.token, request) };
         }
         await sendVerification(email, existing.token);
         return { ok: true, issued: null };
@@ -283,10 +313,12 @@ export function createMedusaAccountAuth({
         await client.post("/auth/verification/confirm", {
           schema: anything,
           body: { code },
+          headers: await clientHeaders(),
         });
         return true;
       } catch (error) {
-        if (error instanceof MedusaRequestError && error.status < 500) {
+        // An unknown, expired or used code; never a throttle or an outage.
+        if ([400, 401, 404].some((status) => hasStatus(error, status))) {
           return false;
         }
         throw error;
@@ -308,7 +340,7 @@ export function createMedusaAccountAuth({
         await client.post("/auth/customer/emailpass/update", {
           schema: anything,
           body: { email, password },
-          headers: bearer(token),
+          headers: { ...(await clientHeaders()), ...bearer(token) },
         });
         return true;
       } catch (error) {
@@ -362,6 +394,12 @@ export function createMedusaAccountStore(
         throw new Error("Load the account before saving it.");
       }
       const { account: before, productIds } = loaded;
+      if (
+        account.addresses !== before.addresses ||
+        account.defaultAddressId !== before.defaultAddressId
+      ) {
+        throw new Error("The Medusa account cannot save addresses yet.");
+      }
 
       if (
         account.firstName !== before.firstName ||

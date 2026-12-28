@@ -73,7 +73,12 @@ export const LOG_IN_COPY = {
   unverified: {
     title: "Confirma tu correo para ingresar",
     message:
-      "Te enviamos un enlace para confirmar tu cuenta: ábrelo y vuelve a ingresar. Vence en 15 minutos. Si no te llega, revisa tu correo no deseado o ingresa de nuevo en unos minutos para recibir otro.",
+      "Busca en tu correo el enlace para confirmar tu cuenta, ábrelo y vuelve a ingresar. Vence en 15 minutos. Si no lo encuentras, revisa tu correo no deseado o ingresa de nuevo en unos minutos para recibir otro.",
+  } satisfies FormError,
+  incomplete: {
+    title: "Termina de crear tu cuenta",
+    message:
+      "Tu registro quedó a medias. Crea tu cuenta de nuevo con este mismo correo y contraseña para terminarlo.",
   } satisfies FormError,
   failure: {
     title: "No pudimos ingresar",
@@ -290,7 +295,7 @@ export const AUTH_NOTICES = {
   "sesion-cerrada": "Cerraste tu sesión.",
   "sesion-requerida": "Ingresa a tu cuenta para continuar.",
   "confirma-tu-correo":
-    "Creamos tu cuenta. Te enviamos un correo para confirmarla: abre el enlace y luego ingresa aquí. Vence en 15 minutos.",
+    "Creamos tu cuenta. Busca en tu correo el enlace para confirmarla y luego ingresa aquí. Vence en 15 minutos; si no te llega, ingresa y te enviaremos otro.",
   "correo-confirmado": "Confirmamos tu correo. Ya puedes ingresar.",
   "contrasena-cambiada":
     "Cambiamos tu contraseña y cerramos tus sesiones abiertas. Ingresa con la nueva.",
@@ -300,6 +305,8 @@ export type AccountNotice = keyof typeof ACCOUNT_NOTICES;
 
 export const VERIFY_EMAIL_NOTICES = {
   "enlace-vencido": VERIFY_EMAIL_COPY.invalid,
+  "no-confirmado":
+    "No pudimos confirmar tu correo por un problema nuestro. Inténtalo de nuevo en unos minutos.",
 } as const;
 
 export const RECOVER_NOTICES = {

@@ -4,8 +4,12 @@ import {
   setFavorite,
   updateCustomerProfile,
 } from "@/modules/account/application/manage-account";
-import { isEmailVerified } from "@/modules/account/domain/customer-account";
 import {
+  addAddress,
+  isEmailVerified,
+} from "@/modules/account/domain/customer-account";
+import {
+  anAddress,
   anAttemptLimiter,
   NOW,
 } from "@/modules/account/testing/account-builders";
@@ -30,11 +34,14 @@ function setup({
   customer: hasCustomer = registered,
   favorites = ["cargador-a"],
   answers = {},
+  customerFailures = 0,
 }: {
   registered?: boolean;
   verified?: boolean;
   customer?: boolean;
   favorites?: string[];
+  /** How many times creating the customer fails first. */
+  customerFailures?: number;
   /** Forced answers by "METHOD path". */
   answers?: Record<string, () => Response>;
 } = {}) {
@@ -89,6 +96,10 @@ function setup({
         state.verified = false;
         return Response.json({ token: "jwt-register" });
       case "POST /store/customers":
+        if (customerFailures > 0) {
+          customerFailures -= 1;
+          return refuse(500, "api_error");
+        }
         if (state.customer) {
           return refuse(422, "duplicate_error", "invalid_request_error");
         }
@@ -113,7 +124,7 @@ function setup({
         const next = "s%3Anew-session.signature";
         state.signedIn.add(next);
         return Response.json(
-          { user: {} },
+          { user: { actor_id: state.customer ? "cus_1" : "" } },
           {
             headers: {
               "set-cookie": `connect.sid=${next}; Path=/; HttpOnly; SameSite=Lax`,
@@ -235,6 +246,20 @@ describe("logIn", () => {
     expect(calls).toEqual([]);
   });
 
+  it("answers too_many_attempts when Medusa throttles", async () => {
+    const { auth } = setup({
+      answers: {
+        "POST /auth/customer/emailpass": () =>
+          Response.json({ type: "too_many_requests" }, { status: 429 }),
+      },
+    });
+
+    expect(await auth.logIn(LOG_IN)).toEqual({
+      ok: false,
+      reason: "too_many_attempts",
+    });
+  });
+
   it("sends a new link and opens no session while the email is unverified", async () => {
     const { auth, calls, routes } = setup({ verified: false });
 
@@ -321,6 +346,27 @@ describe("register", () => {
     expect(state.customer).toBe(true);
   });
 
+  it("recovers when the customer failed and the email was confirmed since", async () => {
+    const { auth, state } = setup({ registered: false, customerFailures: 1 });
+
+    await expect(auth.register(REGISTER)).rejects.toThrow("500");
+    state.verified = true;
+
+    // Signing in cannot work yet: it says how to finish and leaves no session.
+    expect(await auth.logIn(LOG_IN)).toEqual({
+      ok: false,
+      reason: "registration_incomplete",
+    });
+    expect([...state.signedIn]).toEqual([TOKEN]);
+
+    // Registering again with the same password finishes and signs in.
+    expect(await auth.register(REGISTER)).toMatchObject({
+      ok: true,
+      issued: { token: "s%3Anew-session.signature" },
+    });
+    expect(state.customer).toBe(true);
+  });
+
   it("answers too_many_attempts when Medusa throttles", async () => {
     const { auth } = setup({
       answers: {
@@ -342,6 +388,35 @@ describe("the email links", () => {
 
     expect(await auth.confirmEmail("good-code")).toBe(true);
     expect(await auth.confirmEmail("used-or-expired")).toBe(false);
+  });
+
+  it("does not call a throttled or failing confirmation an expired link", async () => {
+    for (const status of [429, 503]) {
+      const { auth } = setup({
+        answers: {
+          "POST /auth/verification/confirm": () =>
+            Response.json({ type: "too_many_requests" }, { status }),
+        },
+      });
+
+      await expect(auth.confirmEmail("good-code")).rejects.toThrow(
+        String(status),
+      );
+    }
+  });
+
+  it("tells Medusa who is using a link", async () => {
+    const { auth, calls } = setup();
+
+    await auth.confirmEmail("good-code");
+    await auth.resetPassword({
+      token: "reset-token",
+      email: EMAIL,
+      password: "Nueva-2026",
+    });
+    for (const { headers } of calls) {
+      expect(headers.get("x-forwarded-for")).toBe("190.12.3.4");
+    }
   });
 
   it("asks for a reset link", async () => {
@@ -455,6 +530,16 @@ describe("the account store", () => {
     expect(state.favorites).toEqual(["cargador-b", "cargador-a"]);
     await setFavorite(store, "cus_1", "cargador-a", false);
     expect(state.favorites).toEqual(["cargador-b"]);
+  });
+
+  it("refuses to lose an address it cannot save yet", async () => {
+    const { store } = setup();
+    const account = await store.findById("cus_1");
+    if (!account) throw new Error("The customer exists");
+
+    await expect(store.save(addAddress(account, anAddress()))).rejects.toThrow(
+      "addresses",
+    );
   });
 
   it("answers null for the id of another customer", async () => {

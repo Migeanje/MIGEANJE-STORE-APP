@@ -548,6 +548,47 @@ describe("with a backend that verifies emails", () => {
     expect(confirmEmail).toHaveBeenCalledWith("abc");
   });
 
+  it("keeps the link when confirming fails for another reason", async () => {
+    vi.spyOn(console, "error").mockImplementationOnce(() => {});
+    use({
+      confirmEmail: async () => {
+        throw new Error("down");
+      },
+    });
+
+    await expect(confirmEmailAction(form({ code: "a b" }))).rejects.toThrow(
+      "NEXT_REDIRECT:/cuenta/verificar?code=a+b&aviso=no-confirmado",
+    );
+  });
+
+  it("tells how to finish a registration that stopped halfway", async () => {
+    use({
+      logIn: async () => ({ ok: false, reason: "registration_incomplete" }),
+    });
+
+    expect(
+      await logInAction(initialFormState(), form(DEMO_LOG_IN)),
+    ).toMatchObject({ formError: { title: "Termina de crear tu cuenta" } });
+  });
+
+  it("signs this browser out even when the backend fails", async () => {
+    jar.set(SESSION_COOKIE, "a-session-token-of-ana");
+    setCookie.mockClear();
+    vi.spyOn(console, "error").mockImplementationOnce(() => {});
+    use({
+      logOut: async () => {
+        throw new Error("down");
+      },
+    });
+
+    await expect(logOutAction()).rejects.toThrow("aviso=sesion-cerrada");
+    expect(setCookie).toHaveBeenCalledWith(
+      SESSION_COOKIE,
+      "",
+      expect.objectContaining({ maxAge: 0 }),
+    );
+  });
+
   it("sets a new password from the link, and explains one that expired", async () => {
     const fields = { password: "Nueva-2026", token: "jwt", email: "a@b.pe" };
     const resetPassword = vi.fn(async () => true);

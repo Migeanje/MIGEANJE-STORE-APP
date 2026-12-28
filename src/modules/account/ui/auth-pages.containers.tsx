@@ -220,6 +220,7 @@ export function VerifyEmailPageContainer({
     <AuthPage
       title={VERIFY_EMAIL_COPY.title}
       description={VERIFY_EMAIL_COPY.description}
+      notice={noticeFrom(searchParams, VERIFY_EMAIL_NOTICES)}
       footer={<p>{logInLink}</p>}
     >
       <form action={confirmEmailAction}>
