@@ -28,7 +28,8 @@ Delivery: one slice at a time, branch from `main` → PR → the owner merges wi
 - [x] T7a (S6) Checkout steps: contact, receipt, shipping rates. Route: inline. Branch `feat/f4-checkout-steps-medusa`.
 - [x] T7b (S6) Payment with simulated Culqi: token in the browser, session, complete, pending notice, 3DS. High risk (money): reviewed and verified. Route: inline. Branch `feat/f4-payment-medusa`.
 - [x] T8 (S7) Orders, confirmation, tracking. Route: inline. Branch `feat/f4-orders-medusa`.
-- [ ] T9 (S8) Complaints and "En importación". BLOCKED: F3c.
+- [ ] T9a (S8) Libro de Reclamaciones. Route: inline. Branch `feat/f4-complaints-medusa`. Written; live check pending.
+- [ ] T9b (S8) "En importación". BLOCKED: F3c (its branch `feat/f3c-procurement-sell`).
 
 ## Log
 
@@ -88,3 +89,6 @@ Delivery: one slice at a time, branch from `main` → PR → the owner merges wi
 - L54. Left as they are: `discount_total` is not shown (the store has no discounts) and a refund on its way looks like a finished one (the API does not say which). A product added to a new cart before the recovery hides the order from that browser: number and email still open it.
 - L55. The live checks used up the stock of the Prime Charger 100W in the owner's development database.
 - L56. The first CI run of T8 failed on types in tests that the local `pnpm typecheck` had passed: its incremental cache (`tsconfig.tsbuildinfo`) was stale. Run `pnpm exec tsc --noEmit --incremental false` before pushing.
+- L57 (2026-12-28). T8 merged by the owner with squash: PR #8, main 97dfe38. The API's complaints book is merged (its PR #23, 77237c1).
+- L58. T9 split in two: T9a complaints, T9b "En importación", which F3c has ready on a branch: no new route, only new values (`backorder` with lead time and at most 2 units, `en_importacion` in the order status).
+- L59. T9a written test-first against the merged contract. Live check pending: the owner's API still runs 374a331, without the complaints module.

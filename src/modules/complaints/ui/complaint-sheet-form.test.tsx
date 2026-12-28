@@ -233,6 +233,28 @@ describe("ComplaintSheetForm", () => {
     expect(buttons[1]).toHaveClass("hidden", "noscript:inline-flex");
   });
 
+  it("posts the submission of the page, and the new one the server answers", async () => {
+    const action = vi.fn<FileComplaintAction>(async (state) => ({
+      ...state,
+      values: { ...state.values, submissionId: "second" },
+      attempt: state.attempt + 1,
+    }));
+    const { user } = renderForm({
+      action,
+      initialState: complaintFormInitialState(undefined, "first"),
+    });
+    await fillRequired(user);
+    const submit = screen.getByRole("button", { name: /Enviar/ });
+    await user.click(submit);
+    await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(submit).toBeEnabled());
+    await user.click(submit);
+    await waitFor(() => expect(action).toHaveBeenCalledTimes(2));
+    expect(
+      action.mock.calls.map(([, data]) => data.get("submissionId")),
+    ).toEqual(["first", "second"]);
+  });
+
   it("links the privacy policy", () => {
     renderForm();
 

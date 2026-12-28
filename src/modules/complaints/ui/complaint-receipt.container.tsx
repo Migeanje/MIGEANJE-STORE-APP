@@ -1,6 +1,5 @@
 import Link from "next/link";
-import { findComplaintWithAccessToken } from "@/modules/complaints/application/find-complaint";
-import { getComplaintRepository } from "@/modules/complaints/infrastructure";
+import { getComplaintBook } from "@/modules/complaints/infrastructure";
 import { readComplaintAccess } from "@/modules/complaints/infrastructure/complaint-access-cookie";
 import { Button } from "@/shared/ui/atoms/button";
 import { EmptyState } from "@/shared/ui/molecules/empty-state";
@@ -13,11 +12,7 @@ import { complaintReceiptView } from "./complaint-view";
 async function filedHere(number: string) {
   const access = await readComplaintAccess();
   if (!access || access.number !== number) return null;
-  return findComplaintWithAccessToken(
-    getComplaintRepository(),
-    access.number,
-    access.accessToken,
-  );
+  return getComplaintBook().open(access);
 }
 
 /**

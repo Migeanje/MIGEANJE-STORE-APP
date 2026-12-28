@@ -64,6 +64,8 @@ export const COMPLAINT_FIELDS = [
   "request",
   "responseChannel",
   "acceptDeclaration",
+  // Hidden: names one filing, so sending it twice files one Hoja.
+  "submissionId",
 ] as const;
 export type ComplaintField = (typeof COMPLAINT_FIELDS)[number];
 export type ComplaintFormValues = Record<ComplaintField, string>;
@@ -161,6 +163,8 @@ export const complaintFormSchema = z
     acceptDeclaration: z
       .unknown()
       .refine(isChecked, { message: MESSAGES.declarationRequired }),
+    // Never a reason to refuse a Hoja: the action replaces a bad one.
+    submissionId: z.unknown().optional(),
   })
   .superRefine((values, ctx) => {
     const issue = (path: ComplaintField, message: string) =>
@@ -256,14 +260,18 @@ const MAX_URL_ORDER_LENGTH = 32;
 /**
  * The empty form (DNI, a product, the answer by email). `?pedido=` (e.g.
  * from the order tracking page) prefills the order number when it is
- * well-formed, and nothing else.
+ * well-formed, and nothing else. `submissionId` names this filing.
  */
-export function complaintFormInitialState(pedido?: string): ComplaintFormState {
+export function complaintFormInitialState(
+  pedido?: string,
+  submissionId?: string,
+): ComplaintFormState {
   const values: Partial<ComplaintFormValues> = {
     documentType: "dni",
     goodType: "producto",
     responseChannel: "email",
   };
+  if (submissionId !== undefined) values.submissionId = submissionId;
   if (pedido !== undefined && pedido.length <= MAX_URL_ORDER_LENGTH) {
     const number = normalizeOrderNumber(pedido);
     if (ORDER_NUMBER_PATTERN.test(number)) values.orderNumber = number;

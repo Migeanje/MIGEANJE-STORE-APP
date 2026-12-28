@@ -201,6 +201,11 @@ export function ComplaintSheetForm({
         message={formError?.message}
         items={summaryItems}
       />
+      <input
+        type="hidden"
+        name="submissionId"
+        value={state.values.submissionId ?? ""}
+      />
 
       <FormSection title={SECTION_TITLES.consumer}>
         <div className="grid gap-4 sm:grid-cols-2">

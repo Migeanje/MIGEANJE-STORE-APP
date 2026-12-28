@@ -143,6 +143,26 @@ export const FILING_FAILURE = {
     "Algo salió mal de nuestro lado y tu reclamo o queja no se registró. Espera un momento e inténtalo de nuevo.",
 } as const;
 
+/** No answer: it may be filed. The same submission never files two. */
+export const FILING_UNCONFIRMED = {
+  title: "No pudimos confirmar el registro de tu Hoja de Reclamación",
+  message:
+    "Tuvimos un problema al recibir la confirmación. Envíala otra vez sin cambiar nada: si ya quedó registrada, no se duplicará.",
+} as const;
+
+/** The same submission was filed before, with other texts. */
+export const ALREADY_FILED = {
+  title: "Ya registramos tu Hoja de Reclamación",
+  message:
+    "Una versión anterior de esta Hoja ya quedó registrada: revisa la copia en tu correo. Si quieres presentar otra con estos datos, envíala de nuevo.",
+} as const;
+
+export const TOO_MANY_FILINGS = {
+  title: "No pudimos registrar tu Hoja de Reclamación",
+  message:
+    "Recibimos varias Hojas de Reclamación desde tu conexión en poco tiempo. Espera unos minutos y vuelve a intentarlo.",
+} as const;
+
 /** The constancia shown right after filing. */
 export const RECEIPT_COPY = {
   title: (kind: ComplaintKind) =>

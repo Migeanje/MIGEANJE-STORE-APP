@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ComplaintBook } from "@/modules/complaints/application/ports";
 import { COMPLAINT_ACCESS_COOKIE } from "@/modules/complaints/infrastructure/complaint-access-cookie";
 import { fileComplaintAction } from "./actions";
 import { complaintFormInitialState } from "./complaint-form";
@@ -26,7 +27,11 @@ vi.mock("next/navigation", () => ({
 }));
 
 // A fresh book per test (the mock book lives on globalThis).
-const repository = vi.hoisted(() => ({ fail: false }));
+const repository = vi.hoisted(() => ({
+  fail: false,
+  /** Stands in for the backend's book. */
+  medusa: null as null | ComplaintBook,
+}));
 vi.mock("@/modules/complaints/infrastructure", async () => {
   const { createInMemoryComplaintRepository } = await import(
     "@/modules/complaints/infrastructure/in-memory-complaint-repository"
@@ -36,20 +41,36 @@ vi.mock("@/modules/complaints/infrastructure", async () => {
   );
   let book = createInMemoryComplaintRepository();
   let notifier = createMockComplaintNotifier({ log: () => {} });
+  const { createComplaintBook } = await import(
+    "@/modules/complaints/application/complaint-book"
+  );
+  const { getUbigeoDirectory } = await import(
+    "@/modules/checkout/infrastructure"
+  );
+  const { business } = await import("@/shared/config/business");
+  const getComplaintRepository = () =>
+    repository.fail
+      ? {
+          ...book,
+          file: async () => {
+            throw new Error("disk full");
+          },
+        }
+      : book;
   return {
+    getComplaintBook: () =>
+      repository.medusa ??
+      createComplaintBook({
+        complaints: getComplaintRepository(),
+        notifier,
+        ubigeo: getUbigeoDirectory(),
+        provider: business,
+      }),
+    getComplaintRepository,
     reset() {
       book = createInMemoryComplaintRepository();
       notifier = createMockComplaintNotifier({ log: () => {} });
     },
-    getComplaintRepository: () =>
-      repository.fail
-        ? {
-            ...book,
-            file: async () => {
-              throw new Error("disk full");
-            },
-          }
-        : book,
     getComplaintNotifier: () => notifier,
     getComplaintOutbox: () => notifier,
   };
@@ -100,6 +121,7 @@ beforeEach(() => {
   jar.clear();
   setCookie.mockClear();
   repository.fail = false;
+  repository.medusa = null;
   (infrastructure as unknown as { reset(): void }).reset();
 });
 
@@ -206,6 +228,52 @@ describe("fileComplaintAction", () => {
         "Algo salió mal de nuestro lado y tu reclamo o queja no se registró. Espera un momento e inténtalo de nuevo.",
     });
     expect(setCookie).not.toHaveBeenCalled();
+  });
+
+  describe("with a backend that files once per submission", () => {
+    const SUBMISSION = "0b9f4f7e-3c1a-4d2b-9e8f-7a6b5c4d3e2f";
+    const send = (submissionId: string) =>
+      fileComplaintAction(
+        complaintFormInitialState(),
+        form({ ...FILLED, submissionId }),
+      );
+    function answering(result: Awaited<ReturnType<ComplaintBook["file"]>>) {
+      const file = vi.fn<ComplaintBook["file"]>(async () => result);
+      repository.medusa = { file, open: async () => null };
+      return file;
+    }
+
+    it("sends the page's submission, and a new one when it is missing", async () => {
+      const file = answering({ ok: false, error: "too_many" });
+
+      const state = await send(SUBMISSION);
+      expect(file.mock.calls[0]?.[0]).toBe(SUBMISSION);
+      expect(state.values.submissionId).toBe(SUBMISSION);
+      expect(state.formError?.message).toContain("Espera unos minutos");
+
+      await send("junk");
+      expect(file.mock.calls[1]?.[0]).toMatch(/^[0-9a-f-]{36}$/);
+    });
+
+    it("keeps the submission after an uncertain answer: sending again is safe", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      answering({ ok: false, error: "unconfirmed", failure: "down" });
+
+      const state = await send(SUBMISSION);
+      expect(state.values.submissionId).toBe(SUBMISSION);
+      expect(state.formError?.message).toContain("no se duplicará");
+      expect(state.formError?.message).not.toContain("no se registró");
+    });
+
+    it("says an earlier version was filed, and makes the next one a new Hoja", async () => {
+      answering({ ok: false, error: "already_filed" });
+
+      const state = await send(SUBMISSION);
+      expect(state.formError?.message).toContain("ya quedó registrada");
+      expect(state.values.submissionId).toMatch(/^[0-9a-f-]{36}$/);
+      expect(state.values.submissionId).not.toBe(SUBMISSION);
+      expect(state.values.detail).toBe("Dejó de funcionar.");
+    });
   });
 
   it("still opens the constancia when the copy fails, logging no personal data", async () => {
