@@ -66,3 +66,5 @@ Delivery: one slice at a time, branch from `main` → PR → the owner merges wi
 - L32. Slice 4 goes in two PRs so that the money part is reviewed alone: T7a (steps) and T7b (payment). The delivery estimate route (`GET /store/carts/:id/delivery-estimate`) is not used: the checkout shows business days from the rates, not dates.
 - L33. The contact and receipt forms never rendered a `formError`; they do now ("No pudimos guardar tus datos").
 - L34 (2026-12-27). T7a checked live against API main @ 5650399: S/ 10.00 for Miraflores, S/ 12.00 for Bellavista (Callao), S/ 20.00 for San Vicente de Cañete; step guards; the form keeps its values; boleta saved. With `medusa` the payment page still fails until T7b.
+- L35 (2026-12-28). T7a merged by the owner with squash: PR #6, main 457bd6b. API main is 374a331 (#856 delivered: availability and quantity checks on the cart workflows).
+- L36. T7b written: `scripts/culqi-simulator.mjs`, tokens in the browser, `payCart`, `payments.medusa.ts`. `CartRepository.save` now also reprices a line whose price changed (closes L19). Live check pending: the owner connects the API to the simulator.
