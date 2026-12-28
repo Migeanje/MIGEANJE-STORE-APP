@@ -15,6 +15,7 @@ function rawVariant(id: string, sku: string, amount: number | null = 189.9) {
   return {
     id,
     sku,
+    title: "Prime Charger 100W",
     options: [] as { value: string; option_id: string }[],
     calculated_price:
       amount === null
@@ -107,6 +108,43 @@ describe("toProduct", () => {
       memoriaUnificada: "16 GB",
       color: "Negro",
     });
+  });
+
+  it.each([
+    [
+      "follows the variant title",
+      "M5 / 16 GB / Negro",
+      ["Chip", "Memoria", "Color"],
+    ],
+    [
+      "keeps Medusa's order for a free title",
+      "Edición especial",
+      ["Color", "Chip", "Memoria"],
+    ],
+  ])("orders options: %s", (_, title, labels) => {
+    const product = toProduct(
+      rawProduct({
+        options: [
+          { id: "opt_col", title: "Color" },
+          { id: "opt_chip", title: "Chip" },
+          { id: "opt_mem", title: "Memoria" },
+        ],
+        variants: [
+          {
+            ...rawVariant("variant_1", "SKU-1"),
+            title,
+            options: [
+              { value: "Negro", option_id: "opt_col" },
+              { value: "M5", option_id: "opt_chip" },
+              { value: "16 GB", option_id: "opt_mem" },
+            ],
+          },
+        ],
+      }),
+      details(),
+    );
+
+    expect(product.options.map(({ label }) => label)).toEqual(labels);
   });
 
   it("orders variants by rank", () => {

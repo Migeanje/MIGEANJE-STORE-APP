@@ -17,6 +17,7 @@ function product(id: string, handle: string, variants: string[]) {
     options: [{ id: "opt_color", title: "Color" }],
     variants: variants.map((variant, index) => ({
       id: variant,
+      title: `Color ${index}`,
       sku: variant.toUpperCase().replaceAll("_", "-"),
       variant_rank: index,
       options: [{ value: `Color ${index}`, option_id: "opt_color" }],

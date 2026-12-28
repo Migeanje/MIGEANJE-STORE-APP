@@ -20,6 +20,7 @@ export const medusaCollectionSchema = z.object({
 
 const medusaVariantSchema = z.object({
   id: z.string(),
+  title: z.string(),
   sku: z.string().nullable(),
   variant_rank: z.number().nullish(),
   options: z.array(
@@ -50,6 +51,7 @@ export const medusaProductSchema = z.object({
 export type MedusaCollection = z.infer<typeof medusaCollectionSchema>;
 export type MedusaProduct = z.infer<typeof medusaProductSchema>;
 type MedusaVariant = z.infer<typeof medusaVariantSchema>;
+type MedusaOption = MedusaProduct["options"][number];
 
 /** What the custom routes add to the products. */
 export type ProductDetailsById = {
@@ -83,6 +85,31 @@ export function optionKey(title: string): string {
     .join("");
 }
 
+/** The value a variant has for an option, if any. */
+function optionValue(
+  variant: MedusaVariant,
+  optionId: string,
+): string | undefined {
+  return variant.options.find(({ option_id }) => option_id === optionId)?.value;
+}
+
+/**
+ * Options in display order. Medusa keeps no order for them and answers them
+ * in any, but the seed and the admin title a variant with its values in
+ * order, e.g. "M5 / 16 GB / Negro". With any other title, Medusa's order.
+ */
+function orderedOptions({ options, variants }: MedusaProduct): MedusaOption[] {
+  const [first] = variants;
+  const shown = options.filter(({ title }) => title !== DEFAULT_OPTION_TITLE);
+  if (!first) return shown;
+  const values = first.title.split(" / ");
+  const position = ({ id }: MedusaOption) =>
+    values.indexOf(optionValue(first, id) ?? "");
+  return shown.some((option) => position(option) === -1)
+    ? shown
+    : [...shown].sort((a, b) => position(a) - position(b));
+}
+
 /** Brands are product collections. */
 export function toBrand({ handle, title }: MedusaCollection): Brand {
   return { slug: handle, name: title };
@@ -113,9 +140,11 @@ export function toProduct(
     slug: category.handle,
     name: category.name,
   };
-  const options = raw.options
-    .filter(({ title }) => title !== DEFAULT_OPTION_TITLE)
-    .map(({ id, title }) => ({ id, key: optionKey(title), label: title }));
+  const options = orderedOptions(raw).map(({ id, title }) => ({
+    id,
+    key: optionKey(title),
+    label: title,
+  }));
   const review = details.reviews.get(raw.id);
 
   const result = productSchema.safeParse({
@@ -136,10 +165,8 @@ export function toProduct(
           sku: variant.sku,
           options: Object.fromEntries(
             options.flatMap(({ id, key }) => {
-              const chosen = variant.options.find(
-                ({ option_id }) => option_id === id,
-              );
-              return chosen ? [[key, chosen.value]] : [];
+              const value = optionValue(variant, id);
+              return value === undefined ? [] : [[key, value]];
             }),
           ),
           ...prices,
