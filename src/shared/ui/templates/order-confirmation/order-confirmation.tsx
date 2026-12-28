@@ -12,16 +12,17 @@ import {
 export type OrderConfirmationProps = {
   /** "MG-2026-004521", shown in Geist Mono. */
   orderNumber: string;
-  email: string;
+  /** Where the details go; omit it when no email is sent. */
+  email?: string;
   /** E.g. "Llega entre el lunes 5 y el martes 6 de octubre" + "Envío a Lima · 24–48 h". */
-  delivery: { title: string; detail: string };
+  delivery?: { title: string; detail: string };
   /** How a backorder ships; omit without backorder lines. */
   backorderNote?: ReactNode;
   /** E.g. "Boleta de venta electrónica · DNI 46027897". */
-  receipt: string;
+  receipt?: string;
   /** The address, one line per item. */
-  shippingAddress: readonly string[];
-  nextSteps: readonly string[];
+  shippingAddress?: readonly string[];
+  nextSteps?: readonly string[];
   summary: Omit<OrderSummaryProps, "title" | "collapsible">;
   /** Public order status page (number + email). */
   trackingHref: string;
@@ -47,7 +48,8 @@ function Panel({ title, children }: { title: string; children: ReactNode }) {
 /**
  * The page right after paying: thanks, the order number (Geist Mono), the
  * delivery estimate with the backorder explanation, next steps, receipt and
- * address, the order summary and links to tracking and the store.
+ * address, the order summary and links to tracking and the store. What is
+ * not given is left out.
  */
 export function OrderConfirmation({
   orderNumber,
@@ -76,55 +78,66 @@ export function OrderConfirmation({
           <span className="font-mono font-medium whitespace-nowrap text-foreground">
             {orderNumber}
           </span>
-          . Te enviaremos los detalles a <strong>{email}</strong>. Guarda tu
-          número: con él y tu correo puedes seguir tu pedido.
+          .{" "}
+          {email ? (
+            <>
+              Te enviaremos los detalles a <strong>{email}</strong>.{" "}
+            </>
+          ) : null}
+          Guarda tu número: con él y tu correo puedes seguir tu pedido.
         </Text>
       </header>
 
       <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start">
         <div className="flex flex-col gap-6">
-          <Panel title="Entrega">
-            <Text className="font-medium text-pretty">{delivery.title}</Text>
-            <Text size="body-sm" tone="muted" mono>
-              {delivery.detail}
-            </Text>
-            {backorderNote ? (
-              <Text size="body-sm" className="text-pretty">
-                {backorderNote}
+          {delivery ? (
+            <Panel title="Entrega">
+              <Text className="font-medium text-pretty">{delivery.title}</Text>
+              <Text size="body-sm" tone="muted" mono>
+                {delivery.detail}
               </Text>
-            ) : null}
-          </Panel>
+              {backorderNote ? (
+                <Text size="body-sm" className="text-pretty">
+                  {backorderNote}
+                </Text>
+              ) : null}
+            </Panel>
+          ) : null}
 
-          <Panel title="Próximos pasos">
-            <ol className="flex list-decimal flex-col gap-2 pl-5 text-body text-foreground marker:font-mono marker:text-muted-foreground">
-              {nextSteps.map((step) => (
-                <li key={step} className="text-pretty">
-                  {step}
-                </li>
-              ))}
-            </ol>
-          </Panel>
+          {nextSteps ? (
+            <Panel title="Próximos pasos">
+              <ol className="flex list-decimal flex-col gap-2 pl-5 text-body text-foreground marker:font-mono marker:text-muted-foreground">
+                {nextSteps.map((step) => (
+                  <li key={step} className="text-pretty">
+                    {step}
+                  </li>
+                ))}
+              </ol>
+            </Panel>
+          ) : null}
 
-          <Panel title="Datos del pedido">
-            <dl className="grid gap-4 sm:grid-cols-2">
-              <div className="flex flex-col gap-1">
-                <dt className="text-body-sm text-muted-foreground">
-                  Comprobante
-                </dt>
-                <dd className="text-body text-foreground">{receipt}</dd>
-              </div>
-              <div className="flex flex-col gap-1">
-                <dt className="text-body-sm text-muted-foreground">
-                  Dirección de entrega
-                </dt>
-                <dd className="flex flex-col text-body text-foreground">
-                  {shippingAddress.map((line) => (
-                    <span key={line}>{line}</span>
-                  ))}
-                </dd>
-              </div>
-            </dl>
-          </Panel>
+          {receipt && shippingAddress ? (
+            <Panel title="Datos del pedido">
+              <dl className="grid gap-4 sm:grid-cols-2">
+                <div className="flex flex-col gap-1">
+                  <dt className="text-body-sm text-muted-foreground">
+                    Comprobante
+                  </dt>
+                  <dd className="text-body text-foreground">{receipt}</dd>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <dt className="text-body-sm text-muted-foreground">
+                    Dirección de entrega
+                  </dt>
+                  <dd className="flex flex-col text-body text-foreground">
+                    {shippingAddress.map((line) => (
+                      <span key={line}>{line}</span>
+                    ))}
+                  </dd>
+                </div>
+              </dl>
+            </Panel>
+          ) : null}
 
           <div className="flex flex-col gap-3 sm:flex-row">
             <Button asChild size="lg">

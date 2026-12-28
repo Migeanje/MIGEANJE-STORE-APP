@@ -2,8 +2,10 @@
 // Client Component into a build error: orders hold personal data and the
 // payment gateway will hold Culqi's secret key (F4).
 import "server-only";
+import { createOrderLookup } from "@/modules/orders/application/order-lookup";
 import type {
   CheckoutPayments,
+  OrderLookup,
   OrderRepository,
   PaymentGateway,
 } from "@/modules/orders/application/ports";
@@ -27,6 +29,7 @@ import {
   type InMemoryReconciliationLog,
 } from "./in-memory-reconciliation-log";
 import { createMockPaymentGateway } from "./mock-payment-gateway";
+import { createMedusaOrderLookup } from "./order-lookup.medusa";
 import { createMedusaCheckoutPayments } from "./payments.medusa";
 
 // DEV ONLY: with DATA_SOURCE=mock, orders live in this process's memory (on
@@ -37,14 +40,26 @@ type MockOrdersGlobal = typeof globalThis & {
   [MOCK_ORDERS]?: OrderRepository;
 };
 
-function medusaNotReady(what: string): never {
-  throw new Error(
-    `DATA_SOURCE=medusa is not implemented yet: the Medusa ${what} adapter arrives in F3. Use DATA_SOURCE=mock.`,
-  );
+/** Medusa stores the order while it charges: these ports have no adapter. */
+function mockOnly(what: string): never {
+  throw new Error(`The ${what} only exists with DATA_SOURCE=mock.`);
+}
+
+/** Reading one order as its buyer, from the source `DATA_SOURCE` selects. */
+export function getOrderLookup(): OrderLookup {
+  switch (readDataSource()) {
+    case "mock":
+      return createOrderLookup(getOrderRepository());
+    case "medusa":
+      return createMedusaOrderLookup({
+        client: createMedusaClient(readMedusaConfig()),
+        clientHeaders: requestIdentityHeaders,
+      });
+  }
 }
 
 /**
- * Orders of the data source selected by `DATA_SOURCE`. The mock store starts
+ * Whole orders, for `placeOrder` and the mock lookups. The mock store starts
  * with the demo orders (dated relative to its creation); the repository
  * itself and `findOrder` know nothing about them.
  */
@@ -60,7 +75,7 @@ export function getOrderRepository(): OrderRepository {
       return global[MOCK_ORDERS];
     }
     case "medusa":
-      return medusaNotReady("order");
+      return mockOnly("order repository");
   }
 }
 
@@ -124,7 +139,7 @@ export function getReconciliationLog(): InMemoryReconciliationLog {
       return global[MOCK_RECONCILIATIONS];
     }
     case "medusa":
-      return medusaNotReady("reconciliation");
+      return mockOnly("reconciliation log");
   }
 }
 
@@ -134,7 +149,7 @@ export function getPaymentGateway(): PaymentGateway {
     case "mock":
       return createMockPaymentGateway();
     case "medusa":
-      return medusaNotReady("payment");
+      return mockOnly("payment gateway");
   }
 }
 

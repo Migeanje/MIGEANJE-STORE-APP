@@ -3,6 +3,9 @@ export function orderConfirmationPath(number: string): string {
   return `/checkout/confirmacion/${encodeURIComponent(number)}`;
 }
 
+/** Opens the order that this browser's cart became (it writes cookies). */
+export const PLACED_ORDER_PATH = "/checkout/pedido";
+
 /** Public order status (M7): order number + email. */
 export const ORDER_TRACKING_PATH = "/pedidos/seguimiento";
 

@@ -1,10 +1,8 @@
-import type { Order } from "@/modules/orders/domain/order";
 import type { AttemptLimiter } from "@/shared/lib/attempt-limiter";
-import { findOrder } from "./find-order";
-import type { OrderRepository } from "./ports";
+import type { OrderAccess, OrderLookup } from "./ports";
 
 export type TrackOrderDeps = {
-  orders: OrderRepository;
+  orders: Pick<OrderLookup, "identify">;
   /** Failed lookups per client key: slows down guessing numbers and emails. */
   attempts: AttemptLimiter;
 };
@@ -21,7 +19,7 @@ export type TrackOrderInput = {
 };
 
 export type TrackOrderResult =
-  | { ok: true; order: Order }
+  | { ok: true; access: OrderAccess }
   | { ok: false; reason: "not_found" | "too_many_attempts" };
 
 /**
@@ -43,10 +41,12 @@ export async function trackOrder(
   if (clientKeys.some((key) => attempts.isBlocked(key))) {
     return { ok: false, reason: "too_many_attempts" };
   }
-  const order = await findOrder(orders, number, email);
-  if (!order) {
+  const access = await orders.identify(number, email);
+  // The backend's own pause: it already counted the failures.
+  if (access === "too_many_attempts") return { ok: false, reason: access };
+  if (!access) {
     for (const key of clientKeys) attempts.recordFailure(key);
     return { ok: false, reason: "not_found" };
   }
-  return { ok: true, order };
+  return { ok: true, access };
 }

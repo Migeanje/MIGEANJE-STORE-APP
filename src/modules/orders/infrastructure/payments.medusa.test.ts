@@ -509,6 +509,22 @@ describe("pay", () => {
   });
 });
 
+describe("placedOrder", () => {
+  it("finds the order of a completed cart", async () => {
+    const { payments } = setup([orderAnswer], { completed: true });
+    expect(await payments.placedOrder(CART)).toEqual({
+      orderId: "order_01TEST",
+      number: "MG-2026-000042",
+    });
+  });
+
+  it("never completes a cart that is still open", async () => {
+    const { payments, completed } = setup([]);
+    expect(await payments.placedOrder(CART)).toBeNull();
+    expect(completed()).toHaveLength(0);
+  });
+});
+
 describe("isPending", () => {
   it.each([
     ["unknown", "error", { charge_status: "unknown" }, true],

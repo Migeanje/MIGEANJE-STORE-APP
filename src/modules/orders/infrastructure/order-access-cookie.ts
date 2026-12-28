@@ -2,6 +2,7 @@
 // server actions write it.
 import "server-only";
 import { cookies } from "next/headers";
+import type { OrderAccess } from "@/modules/orders/application/ports";
 
 export const ORDER_ACCESS_COOKIE = "mg_order";
 
@@ -23,8 +24,6 @@ export function orderAccessCookieOptions(
     maxAge: ONE_HOUR_IN_SECONDS,
   } as const;
 }
-
-export type OrderAccess = { number: string; accessToken: string };
 
 /** The order this browser may open, or null (missing or malformed cookie). */
 export async function readOrderAccess(): Promise<OrderAccess | null> {

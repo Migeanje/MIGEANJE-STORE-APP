@@ -47,6 +47,10 @@ vi.mock("@/modules/checkout/ui/checkout-step.containers", () => ({
   ),
 }));
 
+vi.mock("@/modules/orders/ui/resume-order", () => ({
+  findPlacedOrder: async () => null,
+}));
+
 vi.mock("@/modules/orders/ui/pending-payment", () => ({
   findPendingPayment: async () => null,
 }));
@@ -89,8 +93,8 @@ describe("checkout routes", () => {
     expect(paymentMetadata).toEqual({ title: "Pago", robots: NOINDEX });
   });
 
-  it("connects the payment step to the orders module", () => {
-    render(<PaymentPage />);
+  it("connects the payment step to the orders module", async () => {
+    render(await PaymentPage());
     const step = screen.getByText("Paso pago");
     expect(step).toHaveAttribute("data-pay", "conectado");
     expect(step).toHaveAttribute("data-token", "conectado");

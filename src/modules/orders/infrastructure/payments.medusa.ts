@@ -257,6 +257,16 @@ export function createMedusaCheckoutPayments({
   }
 
   return {
+    async placedOrder(cartId) {
+      const cart = await readCart(cartId);
+      if (cart.completed_at === null) return null;
+      // Completing a completed cart answers its order and charges nothing.
+      const outcome = await complete(cartId, await clientHeaders());
+      return outcome?.kind === "placed"
+        ? { orderId: outcome.orderId, number: outcome.number }
+        : null;
+    },
+
     async isPending(cartId) {
       const session = culqiSession((await readCart(cartId)).payment_collection);
       return session !== undefined && mayBeCharged(session);

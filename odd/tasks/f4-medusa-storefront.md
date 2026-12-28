@@ -27,7 +27,7 @@ Delivery: one slice at a time, branch from `main` → PR → the owner merges wi
 - [x] T6b (S5) Address book. Route: inline. Branch `feat/f4-address-book-medusa`.
 - [x] T7a (S6) Checkout steps: contact, receipt, shipping rates. Route: inline. Branch `feat/f4-checkout-steps-medusa`.
 - [x] T7b (S6) Payment with simulated Culqi: token in the browser, session, complete, pending notice, 3DS. High risk (money): reviewed and verified. Route: inline. Branch `feat/f4-payment-medusa`.
-- [ ] T8 (S7) Orders, confirmation, tracking.
+- [x] T8 (S7) Orders, confirmation, tracking. Route: inline. Branch `feat/f4-orders-medusa`.
 - [ ] T9 (S8) Complaints and "En importación". BLOCKED: F3c.
 
 ## Log
@@ -79,3 +79,7 @@ Delivery: one slice at a time, branch from `main` → PR → the owner merges wi
 - L45. Fixed from it, test-first (2 RED): the customer's identity is resolved before the token is sent, so a missing `STOREFRONT_SERVER_SECRET` is an error and not a false "Ya registramos un pago"; a 200 without an order is `pending` (every refusal is a 400, API ADR 0005 F3b 4). Four more tests pin existing behavior: unreadable cart, lost order, session for another amount, several shipping options.
 - L46. Left as they are: a session that stays `unknown` with no charge blocks its cart until someone settles it (by design in ADR 0005; the reconciliation job does not exist yet: request to F3c). Paying while offline shows the notice until a reload (safe side). For T8: a cart completed from another tab, or during a reload, sends the customer to an empty cart instead of the order.
 - L47. The local full suite was stopped by the system (low memory, the API suite running at the same time). It last passed at 34ccb48; after the L45 change only the orders and route tests ran locally, and CI runs the full suite on the PR.
+- L48 (2026-12-28). T7b merged by the owner with squash: PR #7, main 5a57663.
+- L49. T8 found that the API's order view lacks what the contract map promises (delivery estimate, comprobante) and any buyer data, and that the API sends no order email: request #887, not a blocker. The pages show what the API answers and leave the rest out.
+- L50. T8 written test-first: `OrderLookup` (mock and Medusa), overview views, optional panels in the two templates, `/checkout/pedido` for a paid cart whose browser never got the answer (closes the T8 note of L46). A canceled or refunded order opens its status, not a thank-you page.
+- L51. T8 checked live against API main @ 374a331 and the simulator: confirmation (MG-2026-000015), tracking right after paying, wrong email (neutral answer), right email, refresh, confirmation by email, 375 px without sideways scroll, an answer lost after the charge opens its order after a reload (MG-2026-000017). Not seen live: refunds, canceled orders, the API's 429. The live check found the variant label repeating the name of a product without options: fixed test-first.

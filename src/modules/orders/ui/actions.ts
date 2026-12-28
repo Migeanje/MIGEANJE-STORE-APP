@@ -25,6 +25,7 @@ import type { PaymentFormState } from "@/modules/checkout/ui/pay-action";
 import { placeOrder } from "@/modules/orders/application/place-order";
 import { trackOrder } from "@/modules/orders/application/track-order";
 import {
+  getOrderLookup,
   getOrderLookupAttempts,
   getOrderRepository,
   getPaymentGateway,
@@ -212,7 +213,7 @@ export async function unlockOrderAction(
     return { message: ORDER_NOT_FOUND_MESSAGE };
   }
   const result = await trackOrder(
-    { orders: getOrderRepository(), attempts: getOrderLookupAttempts() },
+    { orders: getOrderLookup(), attempts: getOrderLookupAttempts() },
     { clientKeys: await identifyClient(), number, email },
   );
   if (!result.ok) {
@@ -224,8 +225,8 @@ export async function unlockOrderAction(
     };
   }
 
-  await writeOrderAccess(result.order);
-  redirect(orderConfirmationPath(result.order.number));
+  await writeOrderAccess(result.access);
+  redirect(orderConfirmationPath(result.access.number));
 }
 
 /**
@@ -254,7 +255,7 @@ export async function trackOrderAction(
   let result: Awaited<ReturnType<typeof trackOrder>>;
   try {
     result = await trackOrder(
-      { orders: getOrderRepository(), attempts: getOrderLookupAttempts() },
+      { orders: getOrderLookup(), attempts: getOrderLookupAttempts() },
       { clientKeys: await identifyClient(), ...parsed.data },
     );
   } catch (error) {
@@ -274,8 +275,8 @@ export async function trackOrderAction(
     return { values, errors: {}, formError, attempt };
   }
 
-  await writeOrderAccess(result.order);
-  redirect(orderTrackingHref(result.order.number));
+  await writeOrderAccess(result.access);
+  redirect(orderTrackingHref(result.access.number));
 }
 
 /** "Consultar otro pedido": forgets this browser's order and shows the form. */

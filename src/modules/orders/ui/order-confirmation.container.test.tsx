@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { getOrderRepository } from "@/modules/orders/infrastructure";
+import * as infrastructure from "@/modules/orders/infrastructure";
 import { ACCESS_TOKEN, anOrder } from "@/modules/orders/testing/order-builders";
 import { OrderConfirmationContainer } from "./order-confirmation.container";
 
@@ -14,11 +14,15 @@ vi.mock("@/modules/orders/infrastructure/order-access-cookie", () => ({
 }));
 vi.mock("./actions", () => ({ unlockOrderAction: vi.fn() }));
 vi.mock("next/navigation", () => ({
+  redirect: (path: string) => {
+    throw new Error(`NEXT_REDIRECT:${path}`);
+  },
   notFound: () => {
     throw new Error("NEXT_NOT_FOUND");
   },
 }));
 
+const { getOrderRepository } = infrastructure;
 const order = anOrder({ number: "MG-2026-424242" });
 
 beforeEach(async () => {
@@ -62,6 +66,31 @@ describe("OrderConfirmationContainer", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Confirma tu correo" }),
     ).toBeInTheDocument();
+  });
+
+  it("sends a canceled order to its status instead of thanking for it", async () => {
+    access.value = { number: order.number, accessToken: "order_1" };
+    const lookup = vi.spyOn(infrastructure, "getOrderLookup").mockReturnValue({
+      identify: vi.fn(),
+      open: async () => ({
+        detail: "overview",
+        order: {
+          number: order.number,
+          placedAt: order.placedAt,
+          status: "cancelado",
+          timeline: [{ status: "cancelado", at: null }],
+          refunds: [],
+          lines: [],
+          totals: { subtotal: 0, shipping: 0, total: 0 },
+        },
+      }),
+    });
+    await expect(
+      OrderConfirmationContainer({ number: order.number }),
+    ).rejects.toThrow(
+      `NEXT_REDIRECT:/pedidos/seguimiento?numero=${order.number}`,
+    );
+    lookup.mockRestore();
   });
 
   it("is not found for a malformed number", async () => {

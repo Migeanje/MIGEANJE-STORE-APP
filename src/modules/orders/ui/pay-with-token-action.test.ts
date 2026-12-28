@@ -11,6 +11,7 @@ vi.mock("server-only", () => ({}));
 
 const mocks = vi.hoisted(() => ({
   payCart: vi.fn(),
+  resumePlacedOrder: vi.fn(),
   refresh: vi.fn(),
   jar: new Map<string, string>(),
 }));
@@ -29,6 +30,9 @@ vi.mock("next/headers", () => ({
 }));
 vi.mock("@/modules/orders/application/pay-cart", () => ({
   payCart: mocks.payCart,
+}));
+vi.mock("./resume-order", () => ({
+  resumePlacedOrder: mocks.resumePlacedOrder,
 }));
 vi.mock("@/modules/orders/infrastructure", () => ({
   getCheckoutPayments: () => ({}),
@@ -49,6 +53,7 @@ const answer = (result: PayCartResult) =>
 beforeEach(() => {
   mocks.jar.clear();
   mocks.payCart.mockReset();
+  mocks.resumePlacedOrder.mockReset().mockResolvedValue(null);
   mocks.refresh.mockReset();
 });
 
@@ -125,6 +130,15 @@ describe("payWithTokenAction", () => {
     answer(result);
 
     expect((await post()).formError?.message).toContain(text);
+  });
+
+  it("opens the order when the cart was already paid from another tab", async () => {
+    mocks.resumePlacedOrder.mockResolvedValue("/checkout/confirmacion/MG-1");
+    answer({ kind: "empty_cart" });
+
+    await expect(post()).rejects.toThrow(
+      "NEXT_REDIRECT:/checkout/confirmacion/MG-1",
+    );
   });
 
   it("re-renders the page when the cart changed", async () => {

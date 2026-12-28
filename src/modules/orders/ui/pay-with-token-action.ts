@@ -40,6 +40,7 @@ import {
 import { features } from "@/shared/config/features";
 import { cartChangedError } from "./order-copy";
 import { orderConfirmationPath } from "./order-paths";
+import { resumePlacedOrder } from "./resume-order";
 
 function failed(formError: FormError): TokenPaymentState {
   return { formError, authenticate: null, pending: false };
@@ -113,7 +114,8 @@ export async function payWithTokenAction(
       if (cartId) await rememberUncertainPayment(cartId);
       return PENDING;
     case "empty_cart":
-      redirect(CART_PATH);
+      // Another tab, or this one before a reload, may have paid it already.
+      redirect((await resumePlacedOrder()) ?? CART_PATH);
       break;
     case "incomplete_checkout":
       redirect(CHECKOUT_STEP_PATHS[result.step]);

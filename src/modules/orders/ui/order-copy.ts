@@ -32,6 +32,18 @@ export const ORDER_STATUS_DESCRIPTIONS: Record<OrderStatus, string> = {
   entregado: "Tu pedido llega a la dirección de entrega.",
 };
 
+export const ENDED_ORDER_DESCRIPTIONS = {
+  cancelado: "Cancelamos este pedido.",
+  reembolsado: "Te devolvimos el dinero de este pedido.",
+} as const;
+
+/** After paying, without promising emails the backend does not send yet. */
+export const OVERVIEW_NEXT_STEPS = [
+  "Confirmamos tu pago y preparamos tu pedido.",
+  "Sigue el estado de tu pedido cuando quieras con tu número.",
+  "Recibes tu pedido en la dirección de entrega; ten a mano tu documento.",
+];
+
 /** What "En importación" means, while an order is importing. */
 export function importNote(leadTimeDays: { min: number; max: number }) {
   return {
