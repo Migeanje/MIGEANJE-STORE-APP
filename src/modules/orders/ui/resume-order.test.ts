@@ -1,11 +1,12 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { findPlacedOrder, resumePlacedOrder } from "./resume-order";
+import { isCartPaid, resumePlacedOrder } from "./resume-order";
 
 vi.mock("server-only", () => ({}));
 const mocks = vi.hoisted(() => ({
   jar: new Map<string, string>(),
   placedOrder: vi.fn(),
+  isCompleted: vi.fn(),
 }));
 vi.mock("next/headers", () => ({
   cookies: async () => ({
@@ -15,7 +16,10 @@ vi.mock("next/headers", () => ({
   }),
 }));
 vi.mock("@/modules/orders/infrastructure", () => ({
-  getCheckoutPayments: () => ({ placedOrder: mocks.placedOrder }),
+  getCheckoutPayments: () => ({
+    placedOrder: mocks.placedOrder,
+    isCompleted: mocks.isCompleted,
+  }),
 }));
 
 const PLACED = { orderId: "order_1", number: "MG-2026-000042" };
@@ -23,6 +27,7 @@ const PLACED = { orderId: "order_1", number: "MG-2026-000042" };
 beforeEach(() => {
   mocks.jar.clear();
   mocks.jar.set("mg_cart", "cart_01TEST");
+  mocks.isCompleted.mockReset();
   mocks.placedOrder.mockReset().mockResolvedValue(PLACED);
   vi.stubEnv("DATA_SOURCE", "medusa");
 });
@@ -47,12 +52,27 @@ describe("a cart that was already paid", () => {
     expect(mocks.jar.has("mg_order")).toBe(false);
   });
 
+  it("keeps the cart when its order cannot be read now, to try again", async () => {
+    mocks.placedOrder.mockResolvedValue("unconfirmed");
+    expect(await resumePlacedOrder()).toBe("/checkout/pedido-en-revision");
+    expect(mocks.jar.get("mg_cart")).toBe("cart_01TEST");
+    expect(mocks.jar.has("mg_order")).toBe(false);
+  });
+
+  it("tells whether the cart is paid", async () => {
+    mocks.isCompleted.mockResolvedValue(true);
+    expect(await isCartPaid()).toBe(true);
+    expect(mocks.placedOrder).not.toHaveBeenCalled();
+  });
+
   it("asks nothing without a cart or with mock data", async () => {
     vi.stubEnv("DATA_SOURCE", "mock");
-    expect(await findPlacedOrder()).toBeNull();
+    expect(await isCartPaid()).toBe(false);
+    expect(await resumePlacedOrder()).toBeNull();
     vi.stubEnv("DATA_SOURCE", "medusa");
     mocks.jar.clear();
-    expect(await findPlacedOrder()).toBeNull();
+    expect(await isCartPaid()).toBe(false);
+    expect(mocks.isCompleted).not.toHaveBeenCalled();
     expect(mocks.placedOrder).not.toHaveBeenCalled();
   });
 });

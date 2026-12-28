@@ -5,7 +5,7 @@ import { placeOrderAction } from "@/modules/orders/ui/actions";
 import { PLACED_ORDER_PATH } from "@/modules/orders/ui/order-paths";
 import { payWithTokenAction } from "@/modules/orders/ui/pay-with-token-action";
 import { findPendingPayment } from "@/modules/orders/ui/pending-payment";
-import { findPlacedOrder } from "@/modules/orders/ui/resume-order";
+import { isCartPaid } from "@/modules/orders/ui/resume-order";
 
 export const metadata: Metadata = {
   title: "Pago",
@@ -19,7 +19,7 @@ export const metadata: Metadata = {
  * A cart that is already an order opens it.
  */
 export default async function CheckoutPaymentPage() {
-  if (await findPlacedOrder()) redirect(PLACED_ORDER_PATH);
+  if (await isCartPaid()) redirect(PLACED_ORDER_PATH);
   return (
     <PaymentStepContainer
       pay={placeOrderAction}

@@ -1,4 +1,6 @@
 // @vitest-environment node
+
+import { createHmac } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { createMedusaClient } from "@/shared/lib/medusa/client";
 import { createMedusaOrderLookup } from "./order-lookup.medusa";
@@ -75,6 +77,7 @@ function setup(answer: () => Response = () => Response.json({ order: VIEW })) {
     lookup: createMedusaOrderLookup({
       client,
       clientHeaders: async () => ({ "x-forwarded-for": "190.12.3.4" }),
+      secret: "test-secret",
     }),
   };
 }
@@ -138,6 +141,28 @@ describe("open", () => {
     expect(calls[0]?.headers.get("cookie")).toBe(
       "mg_order=MG-2026-000042.order_01TEST",
     );
+  });
+
+  it("never tries an email this server did not check: guesses would skip the limit", async () => {
+    const { lookup, calls } = setup();
+    const access = await lookup.identify(VIEW.number, EMAIL);
+    if (!access || typeof access === "string") throw new Error("No access");
+    const [, seal] = access.accessToken.split("~");
+    const guess = Buffer.from("otra@correo.pe").toString("base64url");
+    const forged = createHmac("sha256", "guessed-secret")
+      .update(guess)
+      .digest("base64url");
+
+    for (const attempt of [
+      { ...access, accessToken: `email_${guess}` },
+      { ...access, accessToken: `email_${guess}~${seal}` },
+      { ...access, accessToken: `email_${guess}~${forged}` },
+      // The right email, sealed for another order.
+      { ...access, number: "MG-2026-000043" },
+    ]) {
+      expect(await lookup.open(attempt)).toBeNull();
+    }
+    expect(calls).toHaveLength(1);
   });
 
   it.each([404, 429])("is null after a %d", async (status) => {

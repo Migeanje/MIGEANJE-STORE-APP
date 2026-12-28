@@ -8,6 +8,14 @@ import { aCart, aLine } from "@/modules/cart/testing/cart-builders";
 const loadCart = vi.hoisted(() => vi.fn());
 vi.mock("@/modules/cart/ui/cart-data", () => ({ loadCart }));
 
+const isCartPaid = vi.hoisted(() => vi.fn(async () => false));
+vi.mock("@/modules/orders/ui/resume-order", () => ({ isCartPaid }));
+vi.mock("next/navigation", () => ({
+  redirect: (path: string) => {
+    throw new Error(`NEXT_REDIRECT:${path}`);
+  },
+}));
+
 vi.mock("@/modules/cart/ui/cart-page.container", () => ({
   CartPageContainer: ({
     emptyState,
@@ -38,6 +46,12 @@ describe("CartPage", () => {
     expect(
       screen.getByRole("navigation", { name: "Explora por categoría" }),
     ).toBeInTheDocument();
+  });
+
+  it("opens the order instead of an empty cart when the cart was paid", async () => {
+    loadCart.mockResolvedValue(null);
+    isCartPaid.mockResolvedValueOnce(true);
+    await expect(CartPage()).rejects.toThrow("NEXT_REDIRECT:/checkout/pedido");
   });
 
   it("puts the cart of the cookie in the server HTML (works without JavaScript)", async () => {

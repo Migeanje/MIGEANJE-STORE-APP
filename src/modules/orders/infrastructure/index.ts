@@ -2,6 +2,7 @@
 // Client Component into a build error: orders hold personal data and the
 // payment gateway will hold Culqi's secret key (F4).
 import "server-only";
+import { randomBytes } from "node:crypto";
 import { createOrderLookup } from "@/modules/orders/application/order-lookup";
 import type {
   CheckoutPayments,
@@ -45,6 +46,17 @@ function mockOnly(what: string): never {
   throw new Error(`The ${what} only exists with DATA_SOURCE=mock.`);
 }
 
+// Without the secret, development seals with a key that dies with the process.
+const DEV_SECRET = randomBytes(32).toString("hex");
+
+function orderAccessSecret(): string {
+  const secret = process.env.STOREFRONT_SERVER_SECRET?.trim();
+  if (!secret && process.env.NODE_ENV === "production") {
+    throw new Error("STOREFRONT_SERVER_SECRET is required in production.");
+  }
+  return secret || DEV_SECRET;
+}
+
 /** Reading one order as its buyer, from the source `DATA_SOURCE` selects. */
 export function getOrderLookup(): OrderLookup {
   switch (readDataSource()) {
@@ -54,6 +66,7 @@ export function getOrderLookup(): OrderLookup {
       return createMedusaOrderLookup({
         client: createMedusaClient(readMedusaConfig()),
         clientHeaders: requestIdentityHeaders,
+        secret: orderAccessSecret(),
       });
   }
 }

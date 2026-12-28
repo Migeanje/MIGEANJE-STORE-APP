@@ -1,3 +1,4 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
 import * as z from "zod";
 import { normalizeEmail } from "@/modules/checkout/domain/customer";
 import type { OrderLookup } from "@/modules/orders/application/ports";
@@ -20,12 +21,14 @@ import { fromMajorUnits } from "@/shared/lib/money";
  * Orders for whoever proves they are the buyer (contract map of the API,
  * "Orders"). The access token has two forms:
  * - `order_…`, Medusa's id, right after paying: the API takes it for one hour;
- * - `email_<base64url>` after a lookup with number and email. The API gives
- *   nothing to remember it by, so each visit asks again with the email. It
- *   stays in this browser's httpOnly cookie, encoded only to fit its format.
+ * - `email_<base64url>~<seal>` after a lookup with number and email. The API
+ *   gives nothing to remember it by, so each visit asks again with the email.
+ *   It stays in this browser's httpOnly cookie. The seal (an HMAC) proves
+ *   that this server checked the pair: without it, a made-up cookie would
+ *   try emails without counting as failed lookups.
  */
 const PAID_TOKEN = /^order_\w+$/;
-const EMAIL_TOKEN = /^email_([\w-]+)$/;
+const EMAIL_TOKEN = /^email_([\w-]+)~([\w-]{43})$/;
 
 const statusSchema = z.enum([...ORDER_STATUSES, ...ENDED_STATUSES]);
 const answerSchema = z.object({
@@ -94,24 +97,44 @@ function toOverview({ order }: z.infer<typeof answerSchema>): OrderOverview {
   };
 }
 
-function emailOf(accessToken: string): string | null {
-  const encoded = EMAIL_TOKEN.exec(accessToken)?.[1];
-  if (!encoded) return null;
-  const parsed = z
-    .email()
-    .safeParse(Buffer.from(encoded, "base64url").toString("utf8"));
-  return parsed.success ? parsed.data : null;
+function sealOf(secret: string, number: string, encodedEmail: string) {
+  return createHmac("sha256", secret)
+    .update(`mg_order:${number}:${encodedEmail}`)
+    .digest("base64url");
+}
+
+function emailToken(secret: string, number: string, email: string): string {
+  const encoded = Buffer.from(email, "utf8").toString("base64url");
+  return `email_${encoded}~${sealOf(secret, number, encoded)}`;
+}
+
+/** The email of a token this server sealed for this order, or null. */
+function emailOf(
+  secret: string,
+  number: string,
+  accessToken: string,
+): string | null {
+  const [, encoded, seal] = EMAIL_TOKEN.exec(accessToken) ?? [];
+  if (!encoded || !seal) return null;
+  const expected = sealOf(secret, number, encoded);
+  // Both have 43 characters, as timingSafeEqual needs.
+  return timingSafeEqual(Buffer.from(seal), Buffer.from(expected))
+    ? Buffer.from(encoded, "base64url").toString("utf8")
+    : null;
 }
 
 export type MedusaOrderLookupDeps = {
   client: MedusaClient;
   /** Who is asking, for Medusa's per-IP limit of failed lookups. */
   clientHeaders: () => Promise<Record<string, string>>;
+  /** Seals the access of a lookup by email. */
+  secret: string;
 };
 
 export function createMedusaOrderLookup({
   client,
   clientHeaders,
+  secret,
 }: MedusaOrderLookupDeps): OrderLookup {
   /** Posted, so the email reaches no URL. */
   async function track(number: string, email: string) {
@@ -147,13 +170,12 @@ export function createMedusaOrderLookup({
         }
         throw error;
       }
-      const encoded = Buffer.from(email, "utf8").toString("base64url");
-      return { number, accessToken: `email_${encoded}` };
+      return { number, accessToken: emailToken(secret, number, email) };
     },
 
     async open({ number, accessToken }) {
       if (!ORDER_NUMBER_PATTERN.test(number)) return null;
-      const email = emailOf(accessToken);
+      const email = emailOf(secret, number, accessToken);
       if (!email && !PAID_TOKEN.test(accessToken)) return null;
       try {
         const order = email

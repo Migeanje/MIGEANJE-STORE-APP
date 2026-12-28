@@ -141,6 +141,15 @@ describe("payWithTokenAction", () => {
     );
   });
 
+  it("shows the notice when it cannot tell what became of the cart", async () => {
+    mocks.resumePlacedOrder.mockRejectedValue(new Error("down"));
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    answer({ kind: "empty_cart" });
+
+    expect(await post()).toMatchObject({ pending: true, formError: null });
+    log.mockRestore();
+  });
+
   it("re-renders the page when the cart changed", async () => {
     answer({
       kind: "cart_changed",

@@ -138,8 +138,13 @@ export type PaymentRequest = {
 export interface CheckoutPayments {
   /** Whether this cart may already be charged without an order. */
   isPending(cartId: string): Promise<boolean>;
-  /** The order this cart became, or null while it is still a cart. */
-  placedOrder(cartId: string): Promise<PlacedOrder | null>;
+  /** Whether this cart was paid and is an order now. */
+  isCompleted(cartId: string): Promise<boolean>;
+  /**
+   * The order this cart became, or null while it is still a cart.
+   * "unconfirmed" when it is an order that cannot be read right now.
+   */
+  placedOrder(cartId: string): Promise<PlacedOrder | "unconfirmed" | null>;
   /** Throws only before anything could be charged. */
   pay(request: PaymentRequest): Promise<PaymentOutcome>;
 }

@@ -115,7 +115,17 @@ export async function payWithTokenAction(
       return PENDING;
     case "empty_cart":
       // Another tab, or this one before a reload, may have paid it already.
-      redirect((await resumePlacedOrder()) ?? CART_PATH);
+      {
+        const path = await resumePlacedOrder().catch((error: unknown) => {
+          console.error(
+            "Resuming a paid cart failed:",
+            error instanceof Error ? error.message : "unknown error",
+          );
+          return undefined;
+        });
+        if (path === undefined) return PENDING;
+        redirect(path ?? CART_PATH);
+      }
       break;
     case "incomplete_checkout":
       redirect(CHECKOUT_STEP_PATHS[result.step]);

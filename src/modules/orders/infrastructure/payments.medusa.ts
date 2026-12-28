@@ -256,15 +256,37 @@ export function createMedusaCheckoutPayments({
     return { kind: "refused" };
   }
 
+  async function isCompleted(cartId: string): Promise<boolean> {
+    try {
+      return (await readCart(cartId)).completed_at !== null;
+    } catch (error) {
+      // An old cookie of a cart that is gone.
+      if (error instanceof MedusaRequestError && error.status === 404) {
+        return false;
+      }
+      throw error;
+    }
+  }
+
   return {
+    isCompleted,
+
     async placedOrder(cartId) {
-      const cart = await readCart(cartId);
-      if (cart.completed_at === null) return null;
-      // Completing a completed cart answers its order and charges nothing.
-      const outcome = await complete(cartId, await clientHeaders());
-      return outcome?.kind === "placed"
-        ? { orderId: outcome.orderId, number: outcome.number }
-        : null;
+      if (!(await isCompleted(cartId))) return null;
+      try {
+        // Completing a completed cart answers its order and charges nothing,
+        // but it counts as an attempt: it can answer 429.
+        const outcome = await complete(cartId, await clientHeaders());
+        if (outcome?.kind === "placed") {
+          return { orderId: outcome.orderId, number: outcome.number };
+        }
+      } catch (error) {
+        logPayment("placed_order_unread", {
+          cartId,
+          failure: error instanceof Error ? error.message : "unknown error",
+        });
+      }
+      return "unconfirmed";
     },
 
     async isPending(cartId) {
