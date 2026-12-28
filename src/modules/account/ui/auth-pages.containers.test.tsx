@@ -6,6 +6,8 @@ import {
   LogInPageContainer,
   RecoverPageContainer,
   RegisterPageContainer,
+  ResetPasswordPageContainer,
+  VerifyEmailPageContainer,
 } from "./auth-pages.containers";
 
 vi.mock("server-only", () => ({}));
@@ -18,6 +20,8 @@ vi.mock("./actions", () => ({
   logInAction: vi.fn(),
   registerAction: vi.fn(),
   recoverAction: vi.fn(),
+  confirmEmailAction: vi.fn(),
+  resetPasswordAction: vi.fn(),
 }));
 
 const session = vi.hoisted(() => ({
@@ -195,5 +199,60 @@ describe("RecoverPageContainer", () => {
     expect(screen.getByRole("status")).toHaveTextContent(
       "Modo demostración: no enviamos correos.",
     );
+  });
+});
+
+describe("VerifyEmailPageContainer", () => {
+  it("confirms with a button, so a mail scanner never uses the code up", async () => {
+    const { container } = render(
+      <VerifyEmailPageContainer searchParams={{ code: "abc" }} />,
+    );
+
+    expect(
+      screen.getByRole("button", { name: "Confirmar mi correo" }),
+    ).toHaveAttribute("type", "submit");
+    expect(container.querySelector("input[name=code]")).toHaveValue("abc");
+    await expectNoAxeViolations(container);
+  });
+
+  it.each([[{}], [{ aviso: "enlace-vencido" }]])(
+    "explains once a link that does not work (%j)",
+    async (searchParams) => {
+      const { container } = render(
+        <VerifyEmailPageContainer searchParams={searchParams} />,
+      );
+
+      expect(screen.getAllByText(/Este enlace ya no sirve/)).toHaveLength(1);
+      expect(screen.queryByRole("button")).toBeNull();
+      expect(
+        screen.getByRole("link", { name: "Ir a ingresar" }),
+      ).toHaveAttribute("href", "/cuenta/ingresar");
+      await expectNoAxeViolations(container);
+    },
+  );
+});
+
+describe("ResetPasswordPageContainer", () => {
+  it("asks for the new password", async () => {
+    const { container } = render(
+      <ResetPasswordPageContainer
+        searchParams={{ token: "jwt", email: "ana@correo.pe" }}
+      />,
+    );
+
+    expect(screen.getByLabelText(/Nueva contraseña/)).toBeInTheDocument();
+    await expectNoAxeViolations(container);
+  });
+
+  it("offers another link without a token", async () => {
+    const { container } = render(
+      <ResetPasswordPageContainer searchParams={{}} />,
+    );
+
+    expect(screen.queryByLabelText(/Nueva contraseña/)).toBeNull();
+    expect(
+      screen.getByRole("link", { name: "Pedir otro enlace" }),
+    ).toHaveAttribute("href", "/cuenta/recuperar");
+    await expectNoAxeViolations(container);
   });
 });

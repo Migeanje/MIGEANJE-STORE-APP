@@ -2,6 +2,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEMO_ACCOUNT } from "./fixtures/demo-account";
 import {
+  getAccountAuth,
+  getAccountStore,
   getCustomerAccounts,
   getDemoAccountHint,
   getLoginAttempts,
@@ -41,10 +43,24 @@ describe("account composition root", () => {
     expect(getDemoAccountHint()).toBeNull();
   });
 
-  it("throws for Medusa until F3", () => {
+  it("builds the Medusa adapters for DATA_SOURCE=medusa, without calling it", () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch");
     vi.stubEnv("DATA_SOURCE", "medusa");
-    expect(() => getCustomerAccounts()).toThrow("F3");
-    expect(() => getSessionStore()).toThrow("F3");
+    vi.stubEnv("MEDUSA_BACKEND_URL", "http://medusa.test");
+    vi.stubEnv("MEDUSA_PUBLISHABLE_KEY", "pk_test");
+
+    expect(getAccountAuth()).toHaveProperty("logIn");
+    expect(getAccountStore("token")).not.toBe(getCustomerAccounts());
+    expect(fetchMock).not.toHaveBeenCalled();
+    fetchMock.mockRestore();
+  });
+
+  it("signs in and changes our own accounts with mock data", async () => {
+    vi.stubEnv("DATA_SOURCE", "mock");
+
+    expect(getAccountStore("token")).toBe(getCustomerAccounts());
+    expect(await getAccountAuth().currentAccount(null, new Date())).toBeNull();
+    expect(await getAccountAuth().confirmEmail("code")).toBe(false);
   });
 
   it("hashes with scrypt", async () => {

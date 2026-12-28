@@ -17,6 +17,12 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   entregado: "Entregado",
 };
 
+/** Orders that ended early (only Medusa has them). */
+export const ENDED_ORDER_LABELS = {
+  cancelado: "Cancelado",
+  reembolsado: "Reembolsado",
+} as const;
+
 /** One sentence per status on the tracking timeline (reads well done or pending). */
 export const ORDER_STATUS_DESCRIPTIONS: Record<OrderStatus, string> = {
   pagado: "Confirmamos tu pago.",
