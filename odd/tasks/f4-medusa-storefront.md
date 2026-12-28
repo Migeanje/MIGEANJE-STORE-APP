@@ -22,7 +22,7 @@ Delivery: one slice at a time, branch from `main` → PR → the owner merges wi
 - [x] T2 (S1–S3) Products without a price (Apple line, ADR 0007): domain, views and UI. Route: inline. Commit 5b18f35.
 - [x] T3 (S1–S3) Standard product, category and brand mapping. Route: inline. Commit 5f2bf7f.
 - [x] T4 (S1–S3) Catalog repository, composition root, caching, live check. Route: inline. Commit df36eab, plus the live-check fixes.
-- [ ] T5 (S4) Cart. Depends on availability (#855); server limits in #856.
+- [x] T5 (S4) Cart: repository, live offers, sold-out lines, rejections. Route: inline. Branch `feat/f4-cart-medusa`. Server limits (#856) still pending in the API.
 - [ ] T6 (S5) Account, email verification, favorites. The address book needs `GET /store/ubigeo` (#857).
 - [ ] T7 (S6) Checkout with simulated Culqi. BLOCKED: #857.
 - [ ] T8 (S7) Orders, confirmation, tracking.
@@ -45,3 +45,8 @@ Delivery: one slice at a time, branch from `main` → PR → the owner merges wi
 - L13. Live check against API main @ b64adba (PR #18). Every product was compared with the fixtures: 19 products, 56 variants, same order, prices (Apple has none), specs, categories, brands and texts. Differences: option keys (derived from titles), criteria order in two expert reviews (the API uses the category rubric's), and availability of the backorder products (L9).
 - L14. The live check found two defects, fixed test-first: options came in arbitrary order (now from the variant title), and pages without a cart or session cookie still built those adapters, which broke the product page and `next build` under `medusa`.
 - L15. `pnpm build` passes with `medusa` and with `mock`. Confirms L6: `calculated_price` is absent for Apple, `variant_rank` is 0 for every seeded variant and Medusa answers them in creation order.
+- L16. Slice 1 merged by the owner with squash: PR #2, main fa6f2df.
+- L17. Slice 2 design. `CartRepository.save` stays and the adapter diffs (contract map, "Cart"), so the use cases and the mock did not change. Domain change: a cart line may be `unavailable`; the F1 test "rejects an unavailable line" was replaced on purpose by "an unavailable line can never become an order" (`order.test.ts`).
+- L18. Live check in a browser against API main @ b64adba: add, clamp to 5, change units, remove, reload, header count, cookie `cart_…` httpOnly; an unknown, foreign or malformed cookie shows an empty cart.
+- L19. For slice 4: a price change alone is not a difference, so `save` does not reprice a Medusa line. The payment step must check that Medusa's own totals equal the ones shown.
+- L20. Still duplicated: `MAX_LINE_QUANTITY` (cart) and `MAX_QUANTITY` (product page). ADR 0007 wants them gone, but the mock and the copy ("Puedes llevar hasta…" vs "Solo nos quedan…") use them. The product page may offer 5 when fewer are left; adding clamps and says so.
