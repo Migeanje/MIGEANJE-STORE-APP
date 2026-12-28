@@ -25,7 +25,8 @@ Delivery: one slice at a time, branch from `main` → PR → the owner merges wi
 - [x] T5 (S4) Cart: repository, live offers, sold-out lines, rejections. Route: inline. Branch `feat/f4-cart-medusa`. Server limits (#856) still pending in the API.
 - [x] T6a (S5) Account: sign in and out, registration, email verification, password reset, profile, favorites, "Mis pedidos". Route: inline. Branch `feat/f4-account-medusa`.
 - [x] T6b (S5) Address book. Route: inline. Branch `feat/f4-address-book-medusa`.
-- [ ] T7 (S6) Checkout with simulated Culqi. BLOCKED: #857.
+- [x] T7a (S6) Checkout steps: contact, receipt, shipping rates. Route: inline. Branch `feat/f4-checkout-steps-medusa`.
+- [ ] T7b (S6) Payment with simulated Culqi: token in the browser, session, complete, pending notice, 3DS. High risk (money): verifier.
 - [ ] T8 (S7) Orders, confirmation, tracking.
 - [ ] T9 (S8) Complaints and "En importación". BLOCKED: F3c.
 
@@ -61,3 +62,7 @@ Delivery: one slice at a time, branch from `main` → PR → the owner merges wi
 - L28. Not changed: a failing favorites route alone still fails the whole account (same backend, and an empty list would be a wrong answer). `trustedProxyHops` is a deploy requirement the code does not enforce (L25, F5).
 - L29. Slice 3a merged by the owner with squash: PR #4, main 6609c5c. Its signed-in flow was checked live before the merge, with links made by a throwaway `medusa exec` script (the API shows no link without Resend; request #868): confirm, sign in, profile, favorites, orders (empty), sign out, reset; used links refused, older sessions closed.
 - L30. #857 delivered (API PR #20, main 5650399). T6b uses `GET /store/ubigeo`.
+- L31. Slice 3b merged by the owner with squash: PR #5, main c3a8907.
+- L32. Slice 4 goes in two PRs so that the money part is reviewed alone: T7a (steps) and T7b (payment). The delivery estimate route (`GET /store/carts/:id/delivery-estimate`) is not used: the checkout shows business days from the rates, not dates.
+- L33. The contact and receipt forms never rendered a `formError`; they do now ("No pudimos guardar tus datos").
+- L34 (2026-12-27). T7a checked live against API main @ 5650399: S/ 10.00 for Miraflores, S/ 12.00 for Bellavista (Callao), S/ 20.00 for San Vicente de Cañete; step guards; the form keeps its values; boleta saved. With `medusa` the payment page still fails until T7b.
