@@ -18,7 +18,7 @@ import { type CartChange, repriceCart } from "./place-order";
 import type { CheckoutPayments, PaymentOutcome } from "./ports";
 
 export type PayCartServices = {
-  payments: CheckoutPayments;
+  payments: Pick<CheckoutPayments, "isPending" | "pay">;
   carts: CartRepository;
   products: ProductLookup;
 };

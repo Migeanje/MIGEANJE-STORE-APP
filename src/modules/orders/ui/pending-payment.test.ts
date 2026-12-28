@@ -27,6 +27,8 @@ describe("findPendingPayment", () => {
     const isPending = vi.fn(async () => false);
     vi.spyOn(infrastructure, "getCheckoutPayments").mockReturnValue({
       isPending,
+      isCompleted: vi.fn(),
+      placedOrder: vi.fn(),
       pay: vi.fn(),
     });
     expect(await findPendingPayment("cart_01TEST")).toBeNull();
