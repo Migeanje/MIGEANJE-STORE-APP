@@ -155,6 +155,36 @@ describe("TokenPaymentForm, simulated", () => {
   });
 });
 
+describe("TokenPaymentForm, after a server answer", () => {
+  it("drops an old decline when the next submit has errors of its own", async () => {
+    const { user } = renderForm({
+      answers: [{ formError: TOKEN_PAYMENT_ERRORS.declined }],
+    });
+    await pay(user, "4000 0000 0000 0002");
+    await screen.findByText(TOKEN_PAYMENT_ERRORS.declined.message);
+
+    await user.clear(screen.getByLabelText(/CVV/));
+    await user.click(payButton());
+
+    await screen.findByRole("region", { name: "Revisa estos datos" });
+    expect(
+      screen.queryByText(TOKEN_PAYMENT_ERRORS.declined.message),
+    ).toBeNull();
+  });
+
+  it("offers no way to pay again when the answer never arrives", async () => {
+    const { user, action } = renderForm();
+    action.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+
+    await pay(user, APPROVED);
+
+    expect(
+      await screen.findByRole("region", { name: "Ya registramos un pago" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Pagar/ })).toBeNull();
+  });
+});
+
 describe("TokenPaymentForm, Culqi", () => {
   it("has no card field of ours and asks for the terms first", async () => {
     const { user, container } = renderForm({ provider: "culqi" });

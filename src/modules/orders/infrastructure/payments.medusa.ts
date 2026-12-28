@@ -73,6 +73,9 @@ const completionSchema = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("cart") }),
 ]);
+const optionsSchema = z.object({
+  shipping_options: z.array(z.object({ id: z.string() })),
+});
 const anything = z.unknown();
 
 function culqiSession(
@@ -115,6 +118,25 @@ export function createMedusaCheckoutPayments({
       },
     });
     return cart;
+  }
+
+  /**
+   * The cart keeps the shipping price of the day it was chosen. Choosing the
+   * same option again brings today's, which is the one the customer saw.
+   */
+  async function repriceShipping(cartId: string): Promise<PayableCart> {
+    const { shipping_options } = await client.get("/store/shipping-options", {
+      schema: optionsSchema,
+      query: { cart_id: cartId },
+    });
+    const [option] = shipping_options;
+    if (option && shipping_options.length === 1) {
+      await client.post(`/store/carts/${cartId}/shipping-methods`, {
+        schema: anything,
+        body: { option_id: option.id },
+      });
+    }
+    return readCart(cartId);
   }
 
   /** A session for exactly this total that accepts a token. */
@@ -185,6 +207,7 @@ export function createMedusaCheckoutPayments({
   /** After Medusa refused: the session tells why (every reason is a 400). */
   async function afterRefusal(
     cartId: string,
+    attempt: { sessionId: string; authenticated: boolean },
     code: string | null,
   ): Promise<PaymentOutcome> {
     let session: Session | undefined;
@@ -193,17 +216,30 @@ export function createMedusaCheckoutPayments({
     } catch {
       return { kind: "pending" };
     }
-    if (session && mayBeCharged(session)) {
+    // Medusa replaces a session only when it gives a charge back: money moved,
+    // so "nothing was charged" would be false.
+    const replaced = session?.id !== attempt.sessionId;
+    if (replaced || (session && mayBeCharged(session))) {
       logPayment("payment_pending", {
         cartId,
-        sessionId: session.id,
-        status: session.status,
-        chargeStatus: session.data?.charge_status ?? null,
+        sessionId: attempt.sessionId,
+        replaced,
+        status: session?.status ?? null,
+        chargeStatus: session?.data?.charge_status ?? null,
       });
       return { kind: "pending" };
     }
     const status = session?.data?.charge_status;
-    if (status === "requires_3ds") return { kind: "authenticate" };
+    if (status === "requires_3ds") {
+      // The API could not check for an earlier charge and sent nothing.
+      if (session?.data?.decline_reason === "try_again") {
+        return { kind: "declined", reason: "try_again" };
+      }
+      // One verification per token, or the page would go round in circles.
+      return attempt.authenticated
+        ? { kind: "declined", reason: "authentication_failed" }
+        : { kind: "authenticate" };
+    }
     if (status === "declined" || status === "failed") {
       const reason = DECLINES.find(
         (known) => known === session?.data?.decline_reason,
@@ -221,7 +257,10 @@ export function createMedusaCheckoutPayments({
     },
 
     async pay({ cartId, email, total, token }) {
-      const cart = await readCart(cartId);
+      let cart = await readCart(cartId);
+      if (fromMajorUnits(cart.total) !== total) {
+        cart = await repriceShipping(cartId);
+      }
       const medusaTotal = fromMajorUnits(cart.total);
       if (medusaTotal !== total) {
         // Never charge what the customer did not see.
@@ -253,9 +292,16 @@ export function createMedusaCheckoutPayments({
         },
       );
 
+      const attempt = {
+        sessionId,
+        authenticated: token.authentication !== null,
+      };
       // From here on a charge may exist.
       try {
-        return (await complete(cartId)) ?? (await afterRefusal(cartId, null));
+        return (
+          (await complete(cartId)) ??
+          (await afterRefusal(cartId, attempt, null))
+        );
       } catch (error) {
         const refused =
           error instanceof MedusaRequestError &&
@@ -278,7 +324,7 @@ export function createMedusaCheckoutPayments({
           case "insufficient_inventory":
             return { kind: "stock_changed" };
           default:
-            return afterRefusal(cartId, error.code);
+            return afterRefusal(cartId, attempt, error.code);
         }
       }
     },

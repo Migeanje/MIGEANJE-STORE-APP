@@ -24,6 +24,8 @@ type State = {
   completed: boolean;
   total: number;
   collection: { id: string; sessions: Session[] } | null;
+  /** What the cart costs once its shipping is chosen again. */
+  repricedTotal?: number;
 };
 
 const refuse = (status: number, code?: string) =>
@@ -102,6 +104,11 @@ function setup(
           payment_collection: { id: "paycol_1", payment_sessions: [session] },
         });
       }
+      case "GET /store/shipping-options":
+        return Response.json({ shipping_options: [{ id: "so_1" }] });
+      case `POST /store/carts/${CART}/shipping-methods`:
+        state.total = state.repricedTotal ?? state.total;
+        return Response.json({ cart: cart() });
       case `POST /store/carts/${CART}/complete`: {
         const next = completions.shift();
         if (!next) throw new Error("Completed more times than expected");
@@ -250,6 +257,92 @@ describe("pay", () => {
         device_finger_print_id: "device",
         authentication_3DS: authentication,
       },
+    });
+  });
+
+  describe("when the bank's verification does not settle it", () => {
+    const verified = {
+      ...REQUEST,
+      token: {
+        ...REQUEST.token,
+        authentication: {
+          eci: "05",
+          xid: "x",
+          cavv: "c",
+          protocolVersion: "2.1.0",
+        },
+      },
+    };
+
+    it("does not ask for a second verification of the same token", async () => {
+      const { payments } = setup(
+        [settle({ charge_status: "requires_3ds" }, "requires_more")],
+        withSession("requires_more", { charge_status: "requires_3ds" }),
+      );
+
+      expect(await payments.pay(verified)).toEqual({
+        kind: "declined",
+        reason: "authentication_failed",
+      });
+    });
+
+    it.each([
+      ["verified", verified],
+      ["new", REQUEST],
+    ])(
+      "says try again when the API could not check a %s token",
+      async (_, request) => {
+        const { payments } = setup(
+          [
+            settle(
+              { charge_status: "requires_3ds", decline_reason: "try_again" },
+              "requires_more",
+            ),
+          ],
+          withSession("requires_more", { charge_status: "requires_3ds" }),
+        );
+
+        expect(await payments.pay(request)).toEqual({
+          kind: "declined",
+          reason: "try_again",
+        });
+      },
+    );
+  });
+
+  it("is pending when Medusa replaced the session: it charged and gave back", async () => {
+    const { payments } = setup(
+      [
+        (state) => {
+          const session = state.collection?.sessions[0];
+          if (session) session.id = "payses_recreated";
+          return refuse(400, "something_new");
+        },
+      ],
+      withSession("pending"),
+    );
+
+    expect(await payments.pay(REQUEST)).toEqual({ kind: "pending" });
+  });
+
+  describe("when Medusa's total is not the one shown", () => {
+    it("chooses the shipping again and pays if that settles it", async () => {
+      const { payments, calls } = setup([place], {
+        total: 194.9,
+        repricedTotal: 199.9,
+      });
+
+      expect(await payments.pay(REQUEST)).toMatchObject({ kind: "placed" });
+      expect(
+        calls.find(({ route }) => route.endsWith("/shipping-methods"))?.body,
+      ).toEqual({ option_id: "so_1" });
+    });
+
+    it("charges nothing if it does not", async () => {
+      const { payments, completed } = setup([], { total: 194.9 });
+
+      await expect(payments.pay(REQUEST)).rejects.toThrow("19490");
+      expect(completed()).toHaveLength(0);
     });
   });
 

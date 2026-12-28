@@ -12,6 +12,8 @@ import { cardAuthenticationSchema } from "@/modules/checkout/domain/card-token";
 
 const CHECKOUT_SCRIPT = "https://js.culqi.com/checkout-js";
 const THREE_DS_SCRIPT = "https://3ds.culqi.com";
+const LOAD_TIMEOUT_MS = 15_000;
+const FINGERPRINT_TIMEOUT_MS = 5_000;
 const VERIFICATION_TIMEOUT_MS = 5 * 60_000;
 
 type CulqiCheckout = {
@@ -43,13 +45,20 @@ function loadScript(src: string): Promise<void> {
     const script = document.createElement("script");
     script.src = src;
     script.async = true;
-    script.onload = () => resolve();
-    script.onerror = () => {
+    const fail = () => {
+      clearTimeout(timer);
       script.remove();
       // Let the next click try again.
       loading.delete(src);
       reject(new Error("A payment script could not be loaded"));
     };
+    // A host that stalls fires neither event.
+    const timer = setTimeout(fail, LOAD_TIMEOUT_MS);
+    script.onload = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    script.onerror = fail;
     document.head.append(script);
   });
   loading.set(src, promise);
@@ -100,7 +109,12 @@ export async function openCulqiCheckout(
   culqi3DS.reset();
   await load3DS(charge);
   // Without a fingerprint the charge still works, with weaker fraud checks.
-  const deviceId = await culqi3DS.generateDevice().catch(() => null);
+  const deviceId = await Promise.race([
+    culqi3DS.generateDevice().catch(() => null),
+    new Promise<null>((resolve) =>
+      setTimeout(() => resolve(null), FINGERPRINT_TIMEOUT_MS),
+    ),
+  ]);
 
   const checkout = new Checkout(charge.publicKey, {
     settings: {

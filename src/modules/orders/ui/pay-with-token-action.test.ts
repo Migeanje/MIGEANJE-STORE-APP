@@ -85,6 +85,25 @@ describe("payWithTokenAction", () => {
     });
   });
 
+  it("remembers an uncertain payment, so a reload cannot pay again", async () => {
+    mocks.jar.set("mg_cart", "cart_01TEST");
+    answer({ kind: "pending" });
+    await post();
+    expect(mocks.jar.get("mg_pending_payment")).toBe("cart_01TEST");
+
+    expect(await post()).toMatchObject({ pending: true });
+    expect(mocks.payCart).toHaveBeenCalledTimes(1);
+  });
+
+  it("lets another cart pay", async () => {
+    mocks.jar.set("mg_cart", "cart_01OTHER");
+    mocks.jar.set("mg_pending_payment", "cart_01TEST");
+    answer({ kind: "refused" });
+
+    expect(await post()).toMatchObject({ pending: false });
+    expect(mocks.payCart).toHaveBeenCalledTimes(1);
+  });
+
   it.each([
     [{ kind: "empty_cart" }, "/carrito"],
     [{ kind: "incomplete_checkout", step: "contact" }, "/checkout/contacto"],

@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import {
   startTransition,
   useActionState,
@@ -25,20 +26,43 @@ type Options = {
 };
 
 /**
+ * When the answer never arrives (the connection dropped, say), the server may
+ * have charged: that is a pending payment, not an error page with "Reintentar".
+ */
+function withoutLosingAnswers(action: TokenPayAction): TokenPayAction {
+  return async (previous, data) => {
+    try {
+      return await action(previous, data);
+    } catch (error) {
+      // A redirect of the action also arrives as an error.
+      unstable_rethrow(error);
+      return { ...INITIAL_TOKEN_PAYMENT, pending: true };
+    }
+  };
+}
+
+/**
  * Posts a card token and follows the server's answer: when the bank asks to
  * verify it, `authenticate` runs in the browser and the same token goes back
  * with the result. `error` is what the error summary shows.
  */
 export function useTokenPayment({ action, quote, authenticate }: Options) {
   const [state, dispatch, pending] = useActionState(
-    action,
+    withoutLosingAnswers(action),
     INITIAL_TOKEN_PAYMENT,
   );
   const [verifying, setVerifying] = useState(false);
   const [clientError, setClientError] = useState<FormError | null>(null);
+  // The answer whose error a later submit replaced.
+  const [replaced, setReplaced] = useState<typeof state | null>(null);
   // The effect must run once per answer, with the page's latest props.
   const latest = useRef({ quote, authenticate });
   latest.current = { quote, authenticate };
+
+  function fail(error: FormError | null) {
+    setClientError(error);
+    setReplaced(state);
+  }
 
   function pay(token: { tokenId: string; deviceId: string | null }) {
     setClientError(null);
@@ -76,7 +100,8 @@ export function useTokenPayment({ action, quote, authenticate }: Options) {
     verifying,
     /** It may have been charged: offer no way to pay again. */
     pending: state.pending,
-    error: clientError ?? state.formError,
-    fail: setClientError,
+    error: clientError ?? (state === replaced ? null : state.formError),
+    /** Shows this error, or none, instead of the last answer's. */
+    fail,
   };
 }

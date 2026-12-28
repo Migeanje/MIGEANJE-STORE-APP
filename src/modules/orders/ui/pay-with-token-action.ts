@@ -33,6 +33,10 @@ import {
 } from "@/modules/orders/application/pay-cart";
 import { getCheckoutPayments } from "@/modules/orders/infrastructure";
 import { writeOrderAccess } from "@/modules/orders/infrastructure/order-access-cookie";
+import {
+  isPaymentUncertain,
+  rememberUncertainPayment,
+} from "@/modules/orders/infrastructure/pending-payment-cookie";
 import { features } from "@/shared/config/features";
 import { cartChangedError } from "./order-copy";
 import { orderConfirmationPath } from "./order-paths";
@@ -40,6 +44,12 @@ import { orderConfirmationPath } from "./order-paths";
 function failed(formError: FormError): TokenPaymentState {
   return { formError, authenticate: null, pending: false };
 }
+
+const PENDING: TokenPaymentState = {
+  formError: null,
+  authenticate: null,
+  pending: true,
+};
 
 /**
  * Pays this browser's cart with a card token (the checkout's
@@ -53,10 +63,13 @@ export async function payWithTokenAction(
   const token = readCardToken(formData);
   if (!token) return failed(TOKEN_PAYMENT_ERRORS.try_again);
 
+  const cartId = await readCartId();
+  if (cartId && (await isPaymentUncertain(cartId))) return PENDING;
+
   let result: PayCartResult;
   try {
     const carts = getCartRepository();
-    const cart = await getCart(carts, await readCartId());
+    const cart = await getCart(carts, cartId);
     const [draft, rates] = await Promise.all([
       getCheckoutDraft(getCheckoutDraftRepository(), cart?.id),
       getShippingRates(),
@@ -97,7 +110,8 @@ export async function payWithTokenAction(
         pending: false,
       };
     case "pending":
-      return { formError: null, authenticate: null, pending: true };
+      if (cartId) await rememberUncertainPayment(cartId);
+      return PENDING;
     case "empty_cart":
       redirect(CART_PATH);
       break;
