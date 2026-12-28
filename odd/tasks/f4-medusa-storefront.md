@@ -24,7 +24,7 @@ Delivery: one slice at a time, branch from `main` → PR → the owner merges wi
 - [x] T4 (S1–S3) Catalog repository, composition root, caching, live check. Route: inline. Commit df36eab, plus the live-check fixes.
 - [x] T5 (S4) Cart: repository, live offers, sold-out lines, rejections. Route: inline. Branch `feat/f4-cart-medusa`. Server limits (#856) still pending in the API.
 - [x] T6a (S5) Account: sign in and out, registration, email verification, password reset, profile, favorites, "Mis pedidos". Route: inline. Branch `feat/f4-account-medusa`.
-- [ ] T6b (S5) Address book. BLOCKED: `GET /store/ubigeo` (#857, in progress in F3c).
+- [x] T6b (S5) Address book. Route: inline. Branch `feat/f4-address-book-medusa`.
 - [ ] T7 (S6) Checkout with simulated Culqi. BLOCKED: #857.
 - [ ] T8 (S7) Orders, confirmation, tracking.
 - [ ] T9 (S8) Complaints and "En importación". BLOCKED: F3c.
@@ -59,3 +59,5 @@ Delivery: one slice at a time, branch from `main` → PR → the owner merges wi
 - L26. The adapter tests of this slice were written before the code but first run after it: no RED run was observed for them (except the 422 fix).
 - L27 (2026-12-27). Slice 3 checks. Independent verifier: 1 high, 1 medium, 1 low. Native review (owner consent; lenses risk, resilience, reliability): approved and acknowledged, all findings advisory. One correction round, test-first (8 RED): a registration that stopped before the customer existed can be finished also after confirming the email; signing out clears the cookie even when Medusa fails; a throttled or failing confirmation is no longer an "expired link" and keeps the code; confirming and resetting name the client; a throttled sign-in says so; saving an address fails instead of losing it; the copy no longer claims an email was sent.
 - L28. Not changed: a failing favorites route alone still fails the whole account (same backend, and an empty list would be a wrong answer). `trustedProxyHops` is a deploy requirement the code does not enforce (L25, F5).
+- L29. Slice 3a merged by the owner with squash: PR #4, main 6609c5c. Its signed-in flow was checked live before the merge, with links made by a throwaway `medusa exec` script (the API shows no link without Resend; request #868): confirm, sign in, profile, favorites, orders (empty), sign out, reset; used links refused, older sessions closed.
+- L30. #857 delivered (API PR #20, main 5650399). T6b uses `GET /store/ubigeo`.

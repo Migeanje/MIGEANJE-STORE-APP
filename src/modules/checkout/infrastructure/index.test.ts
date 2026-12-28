@@ -34,9 +34,9 @@ describe("checkout composition root", () => {
     expect(() => getCheckoutDraftRepository()).toThrow(
       "DATA_SOURCE=medusa is not implemented yet",
     );
-    expect(() => getUbigeoDirectory()).toThrow(
-      "DATA_SOURCE=medusa is not implemented yet",
-    );
+    vi.stubEnv("MEDUSA_BACKEND_URL", "http://medusa.test");
+    vi.stubEnv("MEDUSA_PUBLISHABLE_KEY", "pk_test");
+    expect(getUbigeoDirectory()).toHaveProperty("tree");
   });
 
   it("throws for an unknown DATA_SOURCE", () => {

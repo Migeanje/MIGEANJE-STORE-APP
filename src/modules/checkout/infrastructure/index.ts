@@ -6,7 +6,10 @@ import type {
   UbigeoDirectory,
 } from "@/modules/checkout/application/ports";
 import { readDataSource } from "@/shared/lib/data-source";
+import { createMedusaClient } from "@/shared/lib/medusa/client";
+import { readMedusaConfig } from "@/shared/lib/medusa/config";
 import { createInMemoryCheckoutDraftRepository } from "./in-memory-checkout-draft-repository";
+import { createMedusaUbigeoDirectory } from "./ubigeo.medusa";
 import { createMockUbigeoDirectory } from "./ubigeo.mock";
 
 // DEV ONLY: with DATA_SOURCE=mock, drafts live in this process's memory (on
@@ -42,6 +45,8 @@ export function getUbigeoDirectory(): UbigeoDirectory {
     case "mock":
       return createMockUbigeoDirectory();
     case "medusa":
-      return medusaNotReady("ubigeo");
+      return createMedusaUbigeoDirectory(
+        createMedusaClient(readMedusaConfig()),
+      );
   }
 }
