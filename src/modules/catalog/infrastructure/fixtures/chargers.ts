@@ -1,14 +1,9 @@
 import { categoryRef } from "@/modules/catalog/domain/category";
 import type { Product } from "@/modules/catalog/domain/product";
+import { placeholderImage } from "../placeholder-image";
 import { BRANDS } from "./brands";
 import { CATEGORIES } from "./categories";
-import {
-  BACKORDER,
-  COLOR,
-  colorVariants,
-  IN_STOCK,
-  placeholderImage,
-} from "./helpers";
+import { BACKORDER, COLOR, colorVariants, IN_STOCK } from "./helpers";
 
 const category = CATEGORIES.chargers;
 

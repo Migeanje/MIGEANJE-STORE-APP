@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   assertMinorUnits,
   formatPEN,
+  fromMajorUnits,
   parseSoles,
   toDecimalAmount,
 } from "./money";
@@ -132,5 +133,32 @@ describe("parseSoles", () => {
     ["only a symbol", "S/"],
   ])("answers null for %s", (_label, input) => {
     expect(parseSoles(input)).toBeNull();
+  });
+});
+
+describe("fromMajorUnits", () => {
+  it.each([
+    [0, 0],
+    [129.9, 12990],
+    [249, 24900],
+    [0.29, 29],
+    // 1.15 * 100 and 4.35 * 100 drift as floats.
+    [1.15, 115],
+    [4.35, 435],
+    [90071992547409.9, 9007199254740990],
+  ])("reads %d soles as %d céntimos", (soles, cents) => {
+    expect(fromMajorUnits(soles)).toBe(cents);
+  });
+
+  it.each([
+    10.005,
+    -1,
+    1e-7,
+    1e21,
+    Number.NaN,
+    Number.POSITIVE_INFINITY,
+    Number.MAX_SAFE_INTEGER,
+  ])("refuses %d", (amount) => {
+    expect(() => fromMajorUnits(amount)).toThrow(RangeError);
   });
 });

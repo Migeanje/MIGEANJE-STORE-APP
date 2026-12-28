@@ -36,14 +36,20 @@ export const variantSchema = z
       .regex(/^[A-Z0-9]+(?:-[A-Z0-9]+)*$/, "Expected an uppercase SKU"),
     /** One value per product option, e.g. { color: "Negro" }. */
     options: z.record(keySchema, textSchema),
-    price: moneySchema,
+    /** Absent while we do not sell it yet (the Apple line): no price is shown. */
+    price: moneySchema.optional(),
     /** Previous price, shown struck through. Must be above `price`. */
     compareAt: moneySchema.optional(),
     availability: availabilitySchema,
   })
   .refine(
-    (variant) =>
-      variant.compareAt === undefined || variant.compareAt > variant.price,
+    ({ price, availability }) =>
+      price !== undefined || !isPurchasable(availability),
+    { message: "A variant that can be bought needs a price", path: ["price"] },
+  )
+  .refine(
+    ({ price, compareAt }) =>
+      compareAt === undefined || (price !== undefined && compareAt > price),
     { message: "compareAt must be above the price", path: ["compareAt"] },
   );
 
@@ -126,14 +132,21 @@ export type PriceSummary = {
 
 /**
  * Derives the product price from the variants you can buy (in stock or on
- * backorder). When none can be bought, every variant counts, so the "Avísame"
- * page still shows a reference price.
+ * backorder). When none can be bought, every priced variant counts, so the
+ * "Avísame" page still shows a reference price. Null without any price.
  */
-export function productPrice(product: Pick<Product, "variants">): PriceSummary {
-  const purchasable = product.variants.filter((variant) =>
+export function productPrice(
+  product: Pick<Product, "variants">,
+): PriceSummary | null {
+  const priced = product.variants.flatMap(
+    ({ price, compareAt, availability }) =>
+      price === undefined ? [] : [{ price, compareAt, availability }],
+  );
+  if (priced.length === 0) return null;
+  const purchasable = priced.filter((variant) =>
     isPurchasable(variant.availability),
   );
-  const pool = purchasable.length > 0 ? purchasable : product.variants;
+  const pool = purchasable.length > 0 ? purchasable : priced;
   const cheapest = pool.reduce((best, next) =>
     next.price < best.price ? next : best,
   );

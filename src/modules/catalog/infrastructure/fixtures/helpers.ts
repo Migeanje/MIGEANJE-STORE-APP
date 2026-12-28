@@ -1,15 +1,10 @@
 import type { Availability } from "@/modules/catalog/domain/availability";
 import type {
-  Category,
   SpecDefinition,
   SpecKind,
 } from "@/modules/catalog/domain/category";
 import type { Money } from "@/modules/catalog/domain/money";
-import type {
-  ProductImage,
-  ProductOption,
-  Variant,
-} from "@/modules/catalog/domain/product";
+import type { ProductOption, Variant } from "@/modules/catalog/domain/product";
 
 export const IN_STOCK: Availability = { status: "in_stock" };
 /** "En importación": every mock backorder arrives in 15 to 20 days. */
@@ -44,19 +39,6 @@ export function spec(
     filterable,
     comparable,
     ...(unit !== undefined && { unit }),
-  };
-}
-
-/** Neutral category silhouette (no manufacturer photography in mocks). */
-export function placeholderImage(
-  category: Category,
-  productName: string,
-): ProductImage {
-  return {
-    src: `/mock/products/${category.slug}.svg`,
-    alt: `Imagen referencial de ${productName}`,
-    width: 640,
-    height: 640,
   };
 }
 

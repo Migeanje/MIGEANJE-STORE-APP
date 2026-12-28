@@ -8,7 +8,7 @@ import type {
 
 /**
  * Port: where catalog data comes from. Adapters live in `infrastructure/`
- * (`*.mock.ts` today, `*.medusa.ts` in F3); use cases and UI only see this
+ * (`*.mock.ts`, `*.medusa.ts`); use cases and UI only see this
  * interface, so switching `DATA_SOURCE` never touches them.
  */
 export interface CatalogRepository {

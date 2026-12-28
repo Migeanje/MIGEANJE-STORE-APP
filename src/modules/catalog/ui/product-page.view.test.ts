@@ -10,6 +10,7 @@ import {
 import {
   buildProduct,
   buildTestCatalog,
+  buildUnpricedProduct,
   buildVariant,
   CHARGERS,
 } from "@/modules/catalog/testing/catalog-builders";
@@ -218,5 +219,15 @@ describe("buildProductPageView", () => {
 describe("MAX_QUANTITY", () => {
   it("allows fewer units on backorder than in stock", () => {
     expect(MAX_QUANTITY).toEqual({ in_stock: 5, backorder: 2 });
+  });
+});
+
+describe("buildProductPageView without a price", () => {
+  it("shows no price, publishes no offer and offers the notice", () => {
+    const view = buildProductPageView(details(buildUnpricedProduct()));
+
+    expect(view.price).toBeNull();
+    expect(view.jsonLd).not.toHaveProperty("offers");
+    expect(view.purchase).toEqual({ kind: "notify" });
   });
 });

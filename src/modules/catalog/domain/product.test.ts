@@ -230,3 +230,54 @@ describe("productAvailability", () => {
     expect(productAvailability(product)).toEqual(BACKORDER_15_20);
   });
 });
+
+describe("a variant without a price", () => {
+  const unavailable = { status: "unavailable" } as const;
+
+  it("is accepted only while it cannot be bought", () => {
+    const withVariant = (variant: Product["variants"][number]) =>
+      issuesOf(buildProduct({ variants: [variant] }));
+
+    expect(
+      withVariant(
+        buildVariant({ price: undefined, availability: unavailable }),
+      ),
+    ).toEqual([]);
+    expect(withVariant(buildVariant({ price: undefined }))).toEqual([
+      "A variant that can be bought needs a price",
+    ]);
+  });
+
+  it("cannot have a compareAt", () => {
+    expect(
+      issuesOf(
+        buildProduct({
+          variants: [
+            buildVariant({
+              price: undefined,
+              compareAt: 9990,
+              availability: unavailable,
+            }),
+          ],
+        }),
+      ),
+    ).toEqual(["compareAt must be above the price"]);
+  });
+
+  it("does not count for the product price, null when no variant has one", () => {
+    const unpriced = buildVariant({
+      price: undefined,
+      availability: unavailable,
+    });
+
+    expect(productPrice({ variants: [unpriced] })).toBeNull();
+    expect(
+      productPrice({
+        variants: [
+          unpriced,
+          buildVariant({ price: 9990, availability: unavailable }),
+        ],
+      }),
+    ).toEqual({ from: 9990, to: 9990 });
+  });
+});

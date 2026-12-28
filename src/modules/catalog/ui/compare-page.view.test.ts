@@ -3,7 +3,11 @@ import { describe, expect, it } from "vitest";
 import { compareProducts } from "@/modules/catalog/application/compare-products";
 import type { Product } from "@/modules/catalog/domain/product";
 import { createInMemoryCatalogRepository } from "@/modules/catalog/infrastructure/in-memory-catalog-repository";
-import { buildTestCatalog } from "@/modules/catalog/testing/catalog-builders";
+import {
+  buildTestCatalog,
+  buildUnpricedProduct,
+  CHARGERS,
+} from "@/modules/catalog/testing/catalog-builders";
 import {
   buildComparisonProblemView,
   buildComparisonView,
@@ -270,5 +274,23 @@ describe("buildComparisonProblemView", () => {
       actions: [],
       showCategories: true,
     });
+  });
+});
+
+describe("buildComparisonView without a price", () => {
+  it("passes no price for that column", () => {
+    const { columns } = buildComparisonView(
+      {
+        category: CHARGERS,
+        products: [buildUnpricedProduct(), ...products("prime-100w")],
+        rows: [],
+      },
+      false,
+    );
+
+    expect(columns.map(({ price }) => price)).toEqual([
+      null,
+      { amount: 18990 },
+    ]);
   });
 });

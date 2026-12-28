@@ -34,8 +34,8 @@ export type ProductCardProps = Omit<ComponentProps<"article">, "children"> & {
    * then only the first 3 show.
    */
   specs?: readonly string[];
-  /** In céntimos (integer minor units), see `Price`. */
-  price: { amount: number; compareAt?: number };
+  /** In céntimos (see `Price`); null shows no amount (not sold yet). */
+  price: { amount: number; compareAt?: number } | null;
   availability: { status: AvailabilityStatus; label: string };
   /** Outline level of the product name. Defaults to 3. */
   headingLevel?: HeadingLevel;
@@ -126,7 +126,9 @@ export function ProductCard({
         ) : null}
 
         <div className="mt-auto flex flex-col gap-2 pt-1">
-          <Price amount={price.amount} compareAt={price.compareAt} />
+          {price ? (
+            <Price amount={price.amount} compareAt={price.compareAt} />
+          ) : null}
           <AvailabilityIndicator status={availability.status}>
             {availability.label}
           </AvailabilityIndicator>

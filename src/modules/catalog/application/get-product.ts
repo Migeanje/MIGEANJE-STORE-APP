@@ -17,7 +17,7 @@ export type ProductDetails = {
   category: Category;
   /** Present specs with label and unit, in display order. */
   specs: ResolvedSpec[];
-  price: PriceSummary;
+  price: PriceSummary | null;
   availability: Availability;
 };
 

@@ -114,6 +114,24 @@ export function buildProduct(overrides: Partial<Product> = {}): Product {
   };
 }
 
+/** A product we do not sell yet: no price, "Avísame" (the Apple line). */
+export function buildUnpricedProduct(
+  overrides: Partial<Product> = {},
+): Product {
+  return buildProduct({
+    slug: "sin-precio",
+    name: "Producto sin precio",
+    variants: [
+      buildVariant({
+        sku: "UNPRICED-1",
+        price: undefined,
+        availability: { status: "unavailable" },
+      }),
+    ],
+    ...overrides,
+  });
+}
+
 export const BACKORDER_15_20 = {
   status: "backorder",
   leadTimeDays: { min: 15, max: 20 },

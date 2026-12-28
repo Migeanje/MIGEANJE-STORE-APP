@@ -62,3 +62,24 @@ export function parseSoles(input: string): number | null {
   const cents = Number((parts[2] ?? "").padEnd(2, "0"));
   return soles * 100 + cents;
 }
+
+const MAJOR_UNITS = /^(\d+)(?:\.(\d{1,2}))?$/;
+
+/**
+ * An amount in soles from the Medusa API (a JSON number in major units) as
+ * céntimos, e.g. 129.9 -> 12990. Reads the decimal digits, never float math.
+ * Throws a RangeError for a fraction of a céntimo, a negative or a non-finite
+ * amount, and anything beyond the safe integers.
+ */
+export function fromMajorUnits(amount: number): number {
+  const parts = MAJOR_UNITS.exec(String(amount));
+  const minor = parts
+    ? Number(`${parts[1]}${(parts[2] ?? "").padEnd(2, "0")}`)
+    : Number.NaN;
+  if (!Number.isSafeInteger(minor)) {
+    throw new RangeError(
+      `Expected an amount in soles with at most two decimals, got ${amount}`,
+    );
+  }
+  return minor;
+}

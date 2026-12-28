@@ -2,6 +2,11 @@
 import { describe, expect, it } from "vitest";
 import { cartLineProductSchema } from "@/modules/cart/domain/cart";
 import { createMockCatalogRepository } from "@/modules/catalog/infrastructure/catalog.mock";
+import { createInMemoryCatalogRepository } from "@/modules/catalog/infrastructure/in-memory-catalog-repository";
+import {
+  buildTestCatalog,
+  buildUnpricedProduct,
+} from "@/modules/catalog/testing/catalog-builders";
 import { createCatalogProductLookup } from "./catalog-product-lookup";
 
 const lookup = createCatalogProductLookup(createMockCatalogRepository());
@@ -56,5 +61,18 @@ describe("createCatalogProductLookup", () => {
 
     expect(Object.isFrozen(offer?.availability)).toBe(false);
     expect(cartLineProductSchema.safeParse(offer?.product).success).toBe(true);
+  });
+});
+
+describe("createCatalogProductLookup with a variant without a price", () => {
+  it("answers null: there is nothing to sell", async () => {
+    const unpriced = createCatalogProductLookup(
+      createInMemoryCatalogRepository({
+        ...buildTestCatalog(),
+        products: [buildUnpricedProduct()],
+      }),
+    );
+
+    expect(await unpriced.findOffer("UNPRICED-1")).toBeNull();
   });
 });

@@ -24,12 +24,22 @@ describe("getCatalogRepository", () => {
     expect(getCatalogRepository()).toBe(getCatalogRepository());
   });
 
-  it("throws a clear error for DATA_SOURCE=medusa until F3", () => {
+  it("builds the Medusa adapter for DATA_SOURCE=medusa, without calling it", () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch");
     vi.stubEnv("DATA_SOURCE", "medusa");
+    vi.stubEnv("MEDUSA_BACKEND_URL", "http://medusa.test");
+    vi.stubEnv("MEDUSA_PUBLISHABLE_KEY", "pk_test");
 
-    expect(() => getCatalogRepository()).toThrow(
-      "DATA_SOURCE=medusa is not implemented yet",
-    );
+    expect(getCatalogRepository()).toHaveProperty("listProducts");
+    expect(fetchMock).not.toHaveBeenCalled();
+    fetchMock.mockRestore();
+  });
+
+  it("names the missing variable for DATA_SOURCE=medusa", () => {
+    vi.stubEnv("DATA_SOURCE", "medusa");
+    vi.stubEnv("MEDUSA_BACKEND_URL", "");
+
+    expect(() => getCatalogRepository()).toThrow("MEDUSA_BACKEND_URL");
   });
 
   it("throws for an unknown DATA_SOURCE", () => {

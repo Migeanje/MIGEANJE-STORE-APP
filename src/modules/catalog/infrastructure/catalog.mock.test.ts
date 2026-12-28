@@ -85,13 +85,13 @@ describe("mock catalog fixtures", () => {
   it("price every variant at S/ x.90", () => {
     for (const item of products) {
       for (const variant of item.variants) {
-        expect(variant.price % 100, variant.sku).toBe(90);
+        expect((variant.price ?? 0) % 100, variant.sku).toBe(90);
       }
     }
     expect(
-      productPrice(product("anker-prime-charger-100w-3-puertos")).from,
+      productPrice(product("anker-prime-charger-100w-3-puertos"))?.from,
     ).toBe(18990);
-    expect(productPrice(product("macbook-air-13-m5")).from).toBe(649890);
+    expect(productPrice(product("macbook-air-13-m5"))?.from).toBe(649890);
   });
 
   it("reference placeholder images that exist in public/", () => {

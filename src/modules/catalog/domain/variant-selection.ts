@@ -3,6 +3,11 @@ import type { Product, ProductOption, Variant } from "./product";
 
 type VariantSource = Pick<Product, "options" | "variants">;
 
+/** For comparing prices: a variant without one goes last. */
+function priceRank({ price }: Variant): number {
+  return price ?? Number.POSITIVE_INFINITY;
+}
+
 /**
  * The variant a product page shows when none is chosen: the best
  * availability (see `compareAvailability`), then the lowest price, then
@@ -15,7 +20,7 @@ export function defaultVariant(product: Pick<Product, "variants">): Variant {
       best.availability,
     );
     if (byAvailability !== 0) return byAvailability < 0 ? next : best;
-    return next.price < best.price ? next : best;
+    return priceRank(next) < priceRank(best) ? next : best;
   });
 }
 

@@ -4,6 +4,7 @@ import {
   BACKORDER_15_20,
   buildProduct,
   buildTestCatalog,
+  buildUnpricedProduct,
   buildVariant,
   CHARGERS,
 } from "@/modules/catalog/testing/catalog-builders";
@@ -109,5 +110,13 @@ describe("toProductCardProps", () => {
     expect(toProductCardProps(product, CHARGERS).price).toEqual({
       amount: 9990,
     });
+  });
+});
+
+describe("toProductCardProps without a price", () => {
+  it("passes no price", () => {
+    expect(toProductCardProps(buildUnpricedProduct(), CHARGERS).price).toBe(
+      null,
+    );
   });
 });

@@ -243,6 +243,15 @@ export function sanitizeFilters(
 
 const NAME_COLLATOR = new Intl.Collator("es-PE", { sensitivity: "base" });
 
+/** Compares by "desde" price; products without a price go last either way. */
+function comparePrice(a: Product, b: Product, direction: 1 | -1): number {
+  const [first, second] = [productPrice(a), productPrice(b)];
+  if (first === null || second === null) {
+    return Number(first === null) - Number(second === null);
+  }
+  return direction * (first.from - second.from);
+}
+
 /** A sorted copy; ties keep catalog order. */
 export function sortProducts(
   products: readonly Product[],
@@ -253,9 +262,9 @@ export function sortProducts(
     case "featured":
       return copy;
     case "price_asc":
-      return copy.sort((a, b) => productPrice(a).from - productPrice(b).from);
+      return copy.sort((a, b) => comparePrice(a, b, 1));
     case "price_desc":
-      return copy.sort((a, b) => productPrice(b).from - productPrice(a).from);
+      return copy.sort((a, b) => comparePrice(a, b, -1));
     case "name_asc":
       return copy.sort((a, b) => NAME_COLLATOR.compare(a.name, b.name));
   }

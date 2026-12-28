@@ -12,5 +12,7 @@ import { readCartId } from "@/modules/cart/infrastructure/cart-cookie";
  * the cookie makes the route render per request.
  */
 export const loadCart = cache(async (): Promise<Cart | null> => {
-  return getCart(getCartRepository(), await readCartId());
+  const id = await readCartId();
+  // Most visits have no cart yet: nothing to ask the backend.
+  return id ? getCart(getCartRepository(), id) : null;
 });
