@@ -165,6 +165,12 @@ describe("addressFormSchema", () => {
 
   it("refuses an address id that is not one", () => {
     expect(
+      addressFormSchema.safeParse({
+        ...VALID,
+        addressId: "cuaddr_01M84SEGMDYJDYHWH6Z2N2XWNS",
+      }).success,
+    ).toBe(true);
+    expect(
       addressFormSchema.safeParse({ ...VALID, addressId: "../x" }).success,
     ).toBe(false);
   });

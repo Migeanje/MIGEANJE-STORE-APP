@@ -5,8 +5,15 @@ import type {
   LogInRequest,
   OpenedSession,
 } from "@/modules/account/application/ports";
-import type { CustomerAccount } from "@/modules/account/domain/customer-account";
+import type {
+  AccountAddress,
+  CustomerAccount,
+} from "@/modules/account/domain/customer-account";
 import { sessionExpiry } from "@/modules/account/domain/session";
+import {
+  type MedusaPlaces,
+  readMedusaPlaces,
+} from "@/modules/checkout/infrastructure/ubigeo.medusa";
 import type { AttemptLimiter } from "@/shared/lib/attempt-limiter";
 import {
   type MedusaClient,
@@ -31,8 +38,19 @@ const signInSchema = tokenSchema.extend({
 });
 /** `actor_id` is the customer, empty for an identity without one. */
 const sessionSchema = z.object({ user: z.object({ actor_id: z.string() }) });
+const addressSchema = z.object({
+  id: z.string(),
+  address_name: z.string().nullable(),
+  address_1: z.string().nullable(),
+  address_2: z.string().nullable(),
+  /** The distrito's ubigeo code. */
+  postal_code: z.string().nullable(),
+  is_default_shipping: z.boolean(),
+  created_at: z.string(),
+});
 const customerSchema = z.object({
   customer: z.object({
+    addresses: z.array(addressSchema),
     id: z.string(),
     email: z.string(),
     first_name: z.string().nullable(),
@@ -81,6 +99,41 @@ type LoadedCustomer = {
   productIds: ReadonlyMap<string, string>;
 };
 
+type MedusaAddress = z.infer<typeof addressSchema>;
+
+/** The address book, oldest first. Without a known distrito, skipped. */
+async function toAddressBook(
+  client: MedusaClient,
+  rows: readonly MedusaAddress[],
+): Promise<Pick<CustomerAccount, "addresses" | "defaultAddressId">> {
+  if (rows.length === 0) return { addresses: [], defaultAddressId: null };
+  const places = await readMedusaPlaces(client);
+  const sorted = rows.toSorted(
+    (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at),
+  );
+  const addresses = sorted.flatMap((row): AccountAddress[] => {
+    const ubigeo = places.resolve(row.postal_code ?? "");
+    if (!ubigeo) {
+      // The id only: an address is personal data.
+      console.error(`Skipped address ${row.id}: unknown distrito`);
+      return [];
+    }
+    return [
+      {
+        id: row.id,
+        label: row.address_name ?? "",
+        line: row.address_1 ?? "",
+        reference: row.address_2 ?? "",
+        ubigeo,
+      },
+    ];
+  });
+  const marked = sorted.find(({ is_default_shipping }) => is_default_shipping);
+  const main =
+    addresses.find(({ id }) => id === marked?.id) ?? addresses[0] ?? null;
+  return { addresses, defaultAddressId: main?.id ?? null };
+}
+
 /** The customer of a session, or null when Medusa ended it. */
 async function readCustomer(
   client: MedusaClient,
@@ -106,9 +159,7 @@ async function readCustomer(
         emailVerifiedAt: customer.created_at,
         phone: customer.phone || null,
         document: null,
-        // The address book waits for GET /store/ubigeo (Engram #857).
-        addresses: [],
-        defaultAddressId: null,
+        ...(await toAddressBook(client, customer.addresses)),
         favorites: favorites.map(({ handle }) => handle),
         createdAt: customer.created_at,
       },
@@ -379,6 +430,66 @@ export function createMedusaAccountStore(
     return product.id;
   }
 
+  /** Deletes, adds and edits addresses; then moves the default if needed. */
+  async function saveAddresses(before: CustomerAccount, next: CustomerAccount) {
+    if (
+      next.addresses === before.addresses &&
+      next.defaultAddressId === before.defaultAddressId
+    ) {
+      return;
+    }
+    const path = "/store/customers/me/addresses";
+    const kept = new Set(next.addresses.map(({ id }) => id));
+    const known = new Map(before.addresses.map((entry) => [entry.id, entry]));
+
+    for (const { id } of before.addresses) {
+      if (kept.has(id)) continue;
+      await client
+        .delete(`${path}/${id}`, { schema: anything, headers })
+        .catch((error) => {
+          // Already deleted in another tab.
+          if (!hasStatus(error, 404)) throw error;
+        });
+    }
+
+    let places: MedusaPlaces | undefined;
+    for (const address of next.addresses) {
+      const previous = known.get(address.id);
+      const isDefault = address.id === next.defaultAddressId;
+      const becomesDefault =
+        isDefault && address.id !== before.defaultAddressId;
+      if (address === previous && !becomesDefault) continue;
+
+      const defaultFlag = becomesDefault ? { is_default_shipping: true } : {};
+      if (address === previous) {
+        await client.post(`${path}/${address.id}`, {
+          schema: anything,
+          body: defaultFlag,
+          headers,
+        });
+        continue;
+      }
+      places ??= await readMedusaPlaces(client);
+      const { distrito } = address.ubigeo;
+      await client.post(previous ? `${path}/${address.id}` : path, {
+        schema: anything,
+        body: {
+          address_name: address.label || null,
+          first_name: next.firstName,
+          last_name: next.lastName,
+          address_1: address.line,
+          address_2: address.reference || null,
+          city: distrito.name,
+          province: places.subdivisionOf(distrito.code),
+          postal_code: distrito.code,
+          country_code: "pe",
+          ...defaultFlag,
+        },
+        headers,
+      });
+    }
+  }
+
   return {
     async findById(id) {
       loaded = await readCustomer(client, token);
@@ -395,13 +506,6 @@ export function createMedusaAccountStore(
       }
       const { account: before, productIds } = loaded;
       if (
-        account.addresses !== before.addresses ||
-        account.defaultAddressId !== before.defaultAddressId
-      ) {
-        throw new Error("The Medusa account cannot save addresses yet.");
-      }
-
-      if (
         account.firstName !== before.firstName ||
         account.lastName !== before.lastName ||
         account.phone !== before.phone
@@ -416,6 +520,7 @@ export function createMedusaAccountStore(
           headers,
         });
       }
+      await saveAddresses(before, account);
       for (const slug of before.favorites) {
         if (account.favorites.includes(slug)) continue;
         await client.delete(

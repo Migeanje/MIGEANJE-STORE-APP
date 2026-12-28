@@ -143,8 +143,9 @@ export const profileFormSchema = z.object({
   phone: optionalPhoneField,
 });
 
+/** A UUID (mock) or a Medusa address id. */
 const ADDRESS_ID =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+  /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|cuaddr_[0-9A-Za-z]{1,64})$/;
 
 export type AddressFormInput = {
   /** null for a new address. */

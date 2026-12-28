@@ -1,18 +1,20 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  deleteAddress,
+  makeDefaultAddress,
+  saveAddress,
   setFavorite,
   updateCustomerProfile,
 } from "@/modules/account/application/manage-account";
-import {
-  addAddress,
-  isEmailVerified,
-} from "@/modules/account/domain/customer-account";
+import { isEmailVerified } from "@/modules/account/domain/customer-account";
 import {
   anAddress,
+  anArequipaAddress,
   anAttemptLimiter,
   NOW,
 } from "@/modules/account/testing/account-builders";
+import { MEDUSA_UBIGEO } from "@/modules/checkout/testing/medusa-ubigeo";
 import { createMedusaClient } from "@/shared/lib/medusa/client";
 import {
   createMedusaAccountAuth,
@@ -35,6 +37,7 @@ function setup({
   favorites = ["cargador-a"],
   answers = {},
   customerFailures = 0,
+  addresses = [],
 }: {
   registered?: boolean;
   verified?: boolean;
@@ -42,6 +45,8 @@ function setup({
   favorites?: string[];
   /** How many times creating the customer fails first. */
   customerFailures?: number;
+  /** As Medusa stores them. */
+  addresses?: Record<string, unknown>[];
   /** Forced answers by "METHOD path". */
   answers?: Record<string, () => Response>;
 } = {}) {
@@ -136,6 +141,8 @@ function setup({
         if (!hasSession) return refuse(401, "unauthorized");
         state.signedIn.delete(session);
         return Response.json({ success: true });
+      case "GET /store/ubigeo":
+        return Response.json({ ubigeo: MEDUSA_UBIGEO });
       case "GET /store/products":
         return Response.json({
           products: [PRODUCTS[url.searchParams.get("handle") ?? ""]]
@@ -157,6 +164,7 @@ function setup({
             email: EMAIL,
             created_at: "2026-12-01T10:00:00.000Z",
             ...state.profile,
+            addresses,
           },
         });
       case "POST /store/customers/me/favorites": {
@@ -532,14 +540,146 @@ describe("the account store", () => {
     expect(state.favorites).toEqual(["cargador-b"]);
   });
 
-  it("refuses to lose an address it cannot save yet", async () => {
-    const { store } = setup();
-    const account = await store.findById("cus_1");
-    if (!account) throw new Error("The customer exists");
+  describe("addresses", () => {
+    const CASA = {
+      id: "cuaddr_1",
+      address_name: "Casa",
+      address_1: "Av. Larco 1234",
+      address_2: "Frente al parque",
+      postal_code: "150122",
+      is_default_shipping: true,
+      created_at: "2026-12-01T10:00:00.000Z",
+    };
+    const OFICINA = {
+      ...CASA,
+      id: "cuaddr_2",
+      address_name: null,
+      address_1: "Calle Mercaderes 210",
+      address_2: null,
+      postal_code: "040103",
+      is_default_shipping: false,
+      created_at: "2026-12-02T10:00:00.000Z",
+    };
+    const NEW_ADDRESS = {
+      id: null,
+      label: "Playa",
+      line: "Malecón 1",
+      reference: "",
+      ubigeo: anAddress().ubigeo,
+      makeDefault: true,
+    };
 
-    await expect(store.save(addAddress(account, anAddress()))).rejects.toThrow(
-      "addresses",
-    );
+    it("reads them oldest first, with their places by name", async () => {
+      const { auth } = setup({ addresses: [OFICINA, CASA] });
+
+      const account = await auth.currentAccount(TOKEN, NOW);
+      expect(account?.addresses).toEqual([
+        anAddress({ id: "cuaddr_1", line: "Av. Larco 1234" }),
+        anArequipaAddress({
+          id: "cuaddr_2",
+          label: "",
+          line: "Calle Mercaderes 210",
+        }),
+      ]);
+      expect(account?.defaultAddressId).toBe("cuaddr_1");
+    });
+
+    it("asks for the places only when there are addresses", async () => {
+      const { auth, routes } = setup();
+
+      const account = await auth.currentAccount(TOKEN, NOW);
+      expect(account).toMatchObject({ addresses: [], defaultAddressId: null });
+      expect(routes()).not.toContain("GET /store/ubigeo");
+    });
+
+    it("leaves out an address without a known distrito, and logs it", async () => {
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      const { auth } = setup({
+        addresses: [{ ...CASA, postal_code: "999999" }, OFICINA],
+      });
+
+      const account = await auth.currentAccount(TOKEN, NOW);
+      expect(account?.addresses.map(({ id }) => id)).toEqual(["cuaddr_2"]);
+      expect(account?.defaultAddressId).toBe("cuaddr_2");
+      // The id only: an address is personal data.
+      expect(logged).toHaveBeenCalledWith(expect.stringMatching(/cuaddr_1/));
+      expect(JSON.stringify(logged.mock.calls)).not.toContain("Larco");
+    });
+
+    it("adds one", async () => {
+      const { store, calls } = setup({ addresses: [CASA] });
+
+      await saveAddress(store, "cus_1", NEW_ADDRESS);
+      expect(calls.filter(({ body }) => body)).toMatchObject([
+        {
+          route: "POST /store/customers/me/addresses",
+          body: {
+            address_name: "Playa",
+            first_name: "Ana",
+            last_name: "Pérez",
+            address_1: "Malecón 1",
+            address_2: null,
+            city: "Miraflores",
+            province: "pe-lma",
+            postal_code: "150122",
+            country_code: "pe",
+            is_default_shipping: true,
+          },
+        },
+      ]);
+    });
+
+    it("edits one, sending only that one", async () => {
+      const { store, calls } = setup({ addresses: [CASA, OFICINA] });
+
+      await saveAddress(store, "cus_1", {
+        ...NEW_ADDRESS,
+        id: "cuaddr_2",
+        makeDefault: false,
+      });
+      expect(calls.filter(({ body }) => body)).toMatchObject([
+        {
+          route: "POST /store/customers/me/addresses/cuaddr_2",
+          body: { address_1: "Malecón 1", province: "pe-lma" },
+        },
+      ]);
+    });
+
+    it("changes the default one", async () => {
+      const { store, calls } = setup({ addresses: [CASA, OFICINA] });
+
+      await makeDefaultAddress(store, "cus_1", "cuaddr_2");
+      expect(calls.filter(({ body }) => body)).toMatchObject([
+        {
+          route: "POST /store/customers/me/addresses/cuaddr_2",
+          body: { is_default_shipping: true },
+        },
+      ]);
+    });
+
+    it("deletes the default one and passes the default on", async () => {
+      const { store, routes } = setup({ addresses: [CASA, OFICINA] });
+
+      await deleteAddress(store, "cus_1", "cuaddr_1");
+      expect(routes().filter((route) => !route.startsWith("GET"))).toEqual([
+        "DELETE /store/customers/me/addresses/cuaddr_1",
+        "POST /store/customers/me/addresses/cuaddr_2",
+      ]);
+    });
+
+    it("is calm about one already deleted in another tab", async () => {
+      const { store } = setup({
+        addresses: [CASA],
+        answers: {
+          "DELETE /store/customers/me/addresses/cuaddr_1": () =>
+            Response.json({ type: "not_found" }, { status: 404 }),
+        },
+      });
+
+      expect(await deleteAddress(store, "cus_1", "cuaddr_1")).toMatchObject({
+        ok: true,
+      });
+    });
   });
 
   it("answers null for the id of another customer", async () => {
