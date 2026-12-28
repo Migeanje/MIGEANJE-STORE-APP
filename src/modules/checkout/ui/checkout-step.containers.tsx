@@ -5,7 +5,10 @@ import {
   pendingStep,
 } from "@/modules/checkout/domain/checkout-draft";
 import { paymentQuote } from "@/modules/checkout/domain/payment-quote";
-import { getUbigeoDirectory } from "@/modules/checkout/infrastructure";
+import {
+  getCardTokenization,
+  getUbigeoDirectory,
+} from "@/modules/checkout/infrastructure";
 import { features } from "@/shared/config/features";
 import { saveContactAction, saveReceiptAction } from "./actions";
 import { DOCUMENT_TYPE_LABELS } from "./checkout-copy";
@@ -23,6 +26,8 @@ import type { PayAction, PendingPaymentLookup } from "./pay-action";
 import { PaymentForm } from "./payment-form";
 import { PaymentPendingNotice } from "./payment-pending-notice";
 import { ReceiptForm } from "./receipt-form";
+import type { TokenPayAction } from "./token-payment";
+import { TokenPaymentForm } from "./token-payment-form";
 
 /*
  * Server Components of the checkout steps. Each one reads the cart and the
@@ -96,18 +101,22 @@ export async function ReceiptStepContainer() {
 export type PaymentStepContainerProps = {
   /** The orders module's `placeOrderAction`. */
   pay: PayAction;
+  /** The orders module's `payWithTokenAction`, used when cards are tokens. */
+  payWithToken: TokenPayAction;
   /** The orders module's `findPendingPayment`. */
   pendingPayment: PendingPaymentLookup;
 };
 
 /**
- * Step 3: the simulated card payment. `pay` and `pendingPayment` come from
- * the orders module (the checkout never imports orders). A cart whose
+ * Step 3: the card payment. With Medusa the browser turns the card into a
+ * token (`getCardTokenization`); the mock posts its test card. The actions and
+ * `pendingPayment` come from the orders module (the checkout never imports orders). A cart whose
  * payment was already charged and awaits confirmation gets a notice instead
  * of the card form, so it cannot be paid twice.
  */
 export async function PaymentStepContainer({
   pay,
+  payWithToken,
   pendingPayment,
 }: PaymentStepContainerProps) {
   const checkout = await requireCheckout();
@@ -136,6 +145,20 @@ export async function PaymentStepContainer({
   );
   if (!quote) throw new Error("A checkout with an address has a total");
 
+  const tokenization = getCardTokenization();
+  if (tokenization) {
+    return (
+      <CheckoutShell step="payment" summary={summaryOf(checkout)}>
+        <TokenPaymentForm
+          action={payWithToken}
+          tokenization={tokenization}
+          quote={quote}
+          email={draft.contact.customer.email}
+          termsHref={TERMS_PATH}
+        />
+      </CheckoutShell>
+    );
+  }
   return (
     <CheckoutShell step="payment" summary={summaryOf(checkout)}>
       <PaymentForm

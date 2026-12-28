@@ -1,16 +1,44 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getReconciliationLog } from "@/modules/orders/infrastructure";
+import * as infrastructure from "@/modules/orders/infrastructure";
 import { anOrder } from "@/modules/orders/testing/order-builders";
 import { findPendingPayment } from "./pending-payment";
 
+const { getReconciliationLog } = infrastructure;
+
 vi.mock("server-only", () => ({}));
+const jar = vi.hoisted(() => new Map<string, string>());
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: (name: string) =>
+      jar.has(name) ? { name, value: jar.get(name) } : undefined,
+  }),
+}));
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+  jar.clear();
 });
 
 describe("findPendingPayment", () => {
+  it("with Medusa, trusts the session and this browser's last answer", async () => {
+    vi.stubEnv("DATA_SOURCE", "medusa");
+    const isPending = vi.fn(async () => false);
+    vi.spyOn(infrastructure, "getCheckoutPayments").mockReturnValue({
+      isPending,
+      pay: vi.fn(),
+    });
+    expect(await findPendingPayment("cart_01TEST")).toBeNull();
+
+    jar.set("mg_pending_payment", "cart_01TEST");
+    expect(await findPendingPayment("cart_01TEST")).toEqual({});
+    expect(await findPendingPayment("cart_01OTHER")).toBeNull();
+
+    isPending.mockResolvedValue(true);
+    expect(await findPendingPayment("cart_01OTHER")).toEqual({});
+  });
+
   it("tells the payment step that a cart already has a charge to reconcile", async () => {
     vi.stubEnv("DATA_SOURCE", "mock");
     const cartId = crypto.randomUUID();

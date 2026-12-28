@@ -276,6 +276,15 @@ describe("createMedusaCartRepository", () => {
       ]);
     });
 
+    it("has Medusa reprice a line whose price changed", async () => {
+      const { carts, writes } = setup({
+        items: [{ id: "li_a", variant: PRIME, quantity: 1, price: 150 }],
+      });
+
+      await carts.save(aCart([aLine()], CART));
+      expect(writes).toEqual([`POST /${CART}/line-items/li_a {"quantity":1}`]);
+    });
+
     it("sends nothing for an unchanged cart", async () => {
       const { carts, writes } = setup({
         items: [{ id: "li_a", variant: PRIME, quantity: 1 }],

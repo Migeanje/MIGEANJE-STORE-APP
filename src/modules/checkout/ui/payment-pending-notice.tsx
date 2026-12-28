@@ -14,8 +14,8 @@ export type PaymentPendingNoticeProps = PendingPayment & {
 
 /**
  * The payment step of a cart whose payment was charged and is being
- * confirmed by hand: says so, gives the reference and offers no way to pay
- * again. A region named by its title.
+ * confirmed by hand: says so, gives the reference (if any) and offers no way
+ * to pay again. A region named by its title.
  */
 export function PaymentPendingNotice({
   reference,
@@ -41,12 +41,14 @@ export function PaymentPendingNotice({
             {PAYMENT_PENDING_COPY.title}
           </Heading>
           <Text className="text-pretty">{PAYMENT_PENDING_COPY.message}</Text>
-          <Text size="body-sm" tone="muted">
-            {PAYMENT_PENDING_COPY.referenceLabel}:{" "}
-            <span className="font-mono whitespace-nowrap text-foreground">
-              {reference}
-            </span>
-          </Text>
+          {reference ? (
+            <Text size="body-sm" tone="muted">
+              {PAYMENT_PENDING_COPY.referenceLabel}:{" "}
+              <span className="font-mono whitespace-nowrap text-foreground">
+                {reference}
+              </span>
+            </Text>
+          ) : null}
         </div>
       </div>
       <div>

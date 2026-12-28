@@ -31,6 +31,14 @@ export async function readCartId(): Promise<string | undefined> {
   return cartIdSchema.safeParse(value).success ? value : undefined;
 }
 
+/** Forgets this browser's cart (only from a server action). */
+export async function clearCartId(): Promise<void> {
+  (await cookies()).set(CART_COOKIE, "", {
+    ...cartCookieOptions(),
+    maxAge: 0,
+  });
+}
+
 /** Stores the cart id (only from a server action). Throws for anything else. */
 export async function writeCartId(id: string): Promise<void> {
   const value = cartIdSchema.parse(id);

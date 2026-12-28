@@ -17,7 +17,9 @@ import type {
   PayAction,
   PendingPaymentLookup,
 } from "@/modules/checkout/ui/pay-action";
+import type { TokenPayAction } from "@/modules/checkout/ui/token-payment";
 import { placeOrderAction } from "@/modules/orders/ui/actions";
+import { payWithTokenAction } from "@/modules/orders/ui/pay-with-token-action";
 import { findPendingPayment } from "@/modules/orders/ui/pending-payment";
 
 vi.mock("@/modules/checkout/ui/checkout-step.containers", () => ({
@@ -28,13 +30,16 @@ vi.mock("@/modules/checkout/ui/checkout-step.containers", () => ({
   ReceiptStepContainer: () => <p>Paso comprobante</p>,
   PaymentStepContainer: ({
     pay,
+    payWithToken,
     pendingPayment,
   }: {
     pay: PayAction;
+    payWithToken: TokenPayAction;
     pendingPayment: PendingPaymentLookup;
   }) => (
     <p
       data-pay={pay === placeOrderAction ? "conectado" : "no"}
+      data-token={payWithToken === payWithTokenAction ? "conectado" : "no"}
       data-pending={pendingPayment === findPendingPayment ? "conectado" : "no"}
     >
       Paso pago
@@ -44,6 +49,10 @@ vi.mock("@/modules/checkout/ui/checkout-step.containers", () => ({
 
 vi.mock("@/modules/orders/ui/pending-payment", () => ({
   findPendingPayment: async () => null,
+}));
+
+vi.mock("@/modules/orders/ui/pay-with-token-action", () => ({
+  payWithTokenAction: async () => ({}),
 }));
 
 vi.mock("@/modules/orders/ui/actions", () => ({
@@ -84,6 +93,7 @@ describe("checkout routes", () => {
     render(<PaymentPage />);
     const step = screen.getByText("Paso pago");
     expect(step).toHaveAttribute("data-pay", "conectado");
+    expect(step).toHaveAttribute("data-token", "conectado");
     // It also asks the orders module whether this cart already paid.
     expect(step).toHaveAttribute("data-pending", "conectado");
   });

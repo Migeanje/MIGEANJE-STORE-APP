@@ -125,3 +125,56 @@ export const PAYMENT_PENDING_COPY = {
   referenceLabel: "Código de referencia",
   home: "Volver al inicio",
 } as const;
+
+const PAYMENT_FAILED_TITLE = "No pudimos procesar el pago";
+const NOTHING_CHARGED = "No se hizo ningún cargo.";
+
+/**
+ * Why a payment with a card token was not made (API ADR 0005, decision 14).
+ * Only for attempts that certainly charged nothing. Fraud blocks read like
+ * any other decline.
+ */
+export const TOKEN_PAYMENT_ERRORS = {
+  declined: {
+    title: PAYMENT_FAILED_TITLE,
+    message: `No pudimos aprobar el pago con esta tarjeta. Prueba con otra tarjeta o comunícate con tu banco. ${NOTHING_CHARGED}`,
+  },
+  check_card: {
+    title: PAYMENT_FAILED_TITLE,
+    message: `Revisa los datos de tu tarjeta o prueba con otra. ${NOTHING_CHARGED}`,
+  },
+  authentication_failed: {
+    title: PAYMENT_FAILED_TITLE,
+    message: `No pudimos verificar el pago con tu banco. Inténtalo de nuevo o prueba con otra tarjeta. ${NOTHING_CHARGED}`,
+  },
+  try_again: {
+    title: PAYMENT_FAILED_TITLE,
+    message: `Algo salió mal al procesar el pago. Espera un momento e inténtalo de nuevo. ${NOTHING_CHARGED}`,
+  },
+  too_many_attempts: {
+    title: PAYMENT_FAILED_TITLE,
+    message:
+      "Hiciste muchos intentos de pago. Vuelve a intentarlo en una hora.",
+  },
+  stock_changed: {
+    title: "Tu carrito cambió",
+    message: `Uno de tus productos ya no está disponible en esa cantidad. Revisa tu carrito antes de pagar. ${NOTHING_CHARGED}`,
+  },
+  unavailable: {
+    title: PAYMENT_FAILED_TITLE,
+    message: `No pudimos abrir el formulario de pago. Revisa tu conexión e inténtalo de nuevo. ${NOTHING_CHARGED}`,
+  },
+  not_a_test_card: {
+    title: PAYMENT_FAILED_TITLE,
+    message: `En el modo demostración solo funcionan las tarjetas de prueba. ${NOTHING_CHARGED}`,
+  },
+} as const;
+
+export const TOKEN_PAYMENT_COPY = {
+  needsJavaScript:
+    "Para pagar con tarjeta necesitas activar JavaScript en tu navegador.",
+  culqi:
+    "Al tocar «Pagar» se abre el formulario seguro de Culqi. Nosotros no vemos ni guardamos los datos de tu tarjeta.",
+  paying: "Estamos procesando tu pago. No cierres esta página.",
+  verifying: "Tu banco está verificando el pago. No cierres esta página.",
+} as const;

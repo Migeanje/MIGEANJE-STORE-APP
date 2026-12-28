@@ -1,3 +1,4 @@
+import type { CardToken } from "@/modules/checkout/domain/card-token";
 import type { PaymentCard } from "@/modules/checkout/domain/payment-card";
 import type { Order, UnpaidOrder } from "@/modules/orders/domain/order";
 
@@ -79,4 +80,44 @@ export interface ReconciliationLog {
    * charged, so the cart must not be charged again.
    */
   findByCart(cartId: string): Promise<PendingReconciliation | null>;
+}
+
+/** What the customer is told about a payment that was not made. */
+export type PaymentDecline =
+  | "declined"
+  | "check_card"
+  | "try_again"
+  | "authentication_failed";
+
+export type PaymentOutcome =
+  | { kind: "placed"; orderId: string; number: string }
+  /** Nothing was charged. */
+  | { kind: "declined"; reason: PaymentDecline }
+  /** Nothing was charged yet: the bank wants to verify this same token. */
+  | { kind: "authenticate" }
+  /** Nobody can say yet whether it was charged. Never "try again". */
+  | { kind: "pending" }
+  /** Refused before charging. */
+  | { kind: "too_many_attempts" }
+  | { kind: "receipt_required" }
+  | { kind: "stock_changed" }
+  | { kind: "refused" };
+
+export type PaymentRequest = {
+  cartId: string;
+  email: string;
+  /** What the customer saw, in céntimos: anything else is never charged. */
+  total: number;
+  token: CardToken;
+};
+
+/**
+ * Port: paying a cart kept in the backend, which charges and creates the
+ * order in one step (Medusa). The mock pays through `placeOrder` instead.
+ */
+export interface CheckoutPayments {
+  /** Whether this cart may already be charged without an order. */
+  isPending(cartId: string): Promise<boolean>;
+  /** Throws only before anything could be charged. */
+  pay(request: PaymentRequest): Promise<PaymentOutcome>;
 }

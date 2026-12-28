@@ -9,6 +9,7 @@ import {
   SHIPPING_RATES,
   type ShippingRates,
 } from "@/modules/checkout/domain/shipping";
+import type { CardTokenization } from "@/modules/checkout/ui/token-payment";
 import { readDataSource } from "@/shared/lib/data-source";
 import { createMedusaClient } from "@/shared/lib/medusa/client";
 import { readMedusaConfig } from "@/shared/lib/medusa/config";
@@ -61,4 +62,25 @@ export async function getShippingRates(): Promise<ShippingRates> {
     case "medusa":
       return readMedusaShippingRates(medusaClient());
   }
+}
+
+/**
+ * How the payment page turns cards into tokens; null when it does not (the
+ * mock). Without `CULQI_PUBLIC_KEY` the card is simulated, which production
+ * refuses. The key is public: it can only make tokens.
+ */
+export function getCardTokenization(): CardTokenization | null {
+  if (readDataSource() === "mock") return null;
+  const publicKey = process.env.CULQI_PUBLIC_KEY?.trim();
+  if (publicKey) {
+    // A secret key here would reach the browser.
+    if (!publicKey.startsWith("pk_")) {
+      throw new Error("CULQI_PUBLIC_KEY must start with pk_.");
+    }
+    return { provider: "culqi", publicKey };
+  }
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("CULQI_PUBLIC_KEY is required in production.");
+  }
+  return { provider: "simulated" };
 }

@@ -10,6 +10,12 @@ import { FormField } from "@/shared/ui/molecules/form-field";
 export type CardField = "number" | "expiry" | "cvv" | "holder";
 export type CardPaymentField = CardField | "terms";
 
+export type TestCard = {
+  number: string;
+  /** What paying with it does, e.g. "pago aprobado". */
+  result: string;
+};
+
 export type CardPaymentFieldsProps = Omit<
   ComponentProps<"fieldset">,
   "children"
@@ -22,6 +28,8 @@ export type CardPaymentFieldsProps = Omit<
   termsHref: string;
   /** Simulated payment: shows the test cards. Defaults to true. */
   demo?: boolean;
+  /** The test cards of the banner; by default one approved, one declined. */
+  testCards?: readonly TestCard[];
   errors?: Partial<Record<CardPaymentField, ReactNode>>;
   /**
    * Extra props per control, e.g. a form library's registration (name, ref,
@@ -78,8 +86,8 @@ const FIELDS: readonly {
   },
 ];
 
-/** DRAFT copy: the simulated payment until Culqi (F4). */
-function DemoBanner() {
+/** DRAFT copy: the simulated payment. */
+function DemoBanner({ testCards }: { testCards?: readonly TestCard[] }) {
   const titleId = useId();
   return (
     <div
@@ -95,17 +103,35 @@ function DemoBanner() {
         <p id={titleId} className="font-medium">
           Modo demostración
         </p>
-        <p className="text-pretty">
-          No se hará ningún cargo. Paga con la tarjeta de prueba{" "}
-          <span className="font-mono whitespace-nowrap">
-            4111 1111 1111 1111
-          </span>{" "}
-          (cualquier fecha futura y CVV). Para ver un pago rechazado, usa{" "}
-          <span className="font-mono whitespace-nowrap">
-            4000 0000 0000 0002
-          </span>
-          . No escribas los datos de una tarjeta real.
-        </p>
+        {testCards ? (
+          <>
+            <p className="text-pretty">
+              No se hará ningún cargo. Usa una de estas tarjetas de prueba, con
+              cualquier fecha futura y CVV. No escribas los datos de una tarjeta
+              real.
+            </p>
+            <ul className="flex flex-col gap-0.5">
+              {testCards.map(({ number, result }) => (
+                <li key={number}>
+                  <span className="font-mono whitespace-nowrap">{number}</span>:{" "}
+                  {result}
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          <p className="text-pretty">
+            No se hará ningún cargo. Paga con la tarjeta de prueba{" "}
+            <span className="font-mono whitespace-nowrap">
+              4111 1111 1111 1111
+            </span>{" "}
+            (cualquier fecha futura y CVV). Para ver un pago rechazado, usa{" "}
+            <span className="font-mono whitespace-nowrap">
+              4000 0000 0000 0002
+            </span>
+            . No escribas los datos de una tarjeta real.
+          </p>
+        )}
       </div>
     </div>
   );
@@ -122,6 +148,7 @@ export function CardPaymentFields({
   legend = "Datos de tu tarjeta",
   termsHref,
   demo = true,
+  testCards,
   errors = {},
   inputProps = {},
   className,
@@ -137,7 +164,7 @@ export function CardPaymentFields({
       <legend className="mb-5 text-body font-medium text-foreground">
         {legend}
       </legend>
-      {demo ? <DemoBanner /> : null}
+      {demo ? <DemoBanner testCards={testCards} /> : null}
       <div className="grid gap-4 sm:grid-cols-2">
         {FIELDS.map(({ field, label, name, hint, attributes, className }) => (
           <FormField
