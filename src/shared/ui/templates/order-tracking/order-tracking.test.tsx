@@ -12,7 +12,7 @@ const PAID = {
   dateTime: "2026-09-29T15:05:00.000Z",
 };
 
-const ORDER: TrackedOrder = {
+const ORDER = {
   number: "MG-2026-480315",
   status: "En importación",
   placedOn: { label: "29 de septiembre de 2026", dateTime: "2026-09-29" },
@@ -62,7 +62,7 @@ const ORDER: TrackedOrder = {
     total: 21890,
     notes: ["Precios incluyen impuestos."],
   },
-};
+} satisfies TrackedOrder;
 
 const BASE: OrderTrackingProps = {
   intro: "Escribe tu número de pedido y tu correo.",
@@ -143,6 +143,31 @@ describe("OrderTracking", () => {
     expect(
       screen.getByRole("region", { name: "Resumen del pedido" }),
     ).toHaveTextContent("Revodok Pro 210");
+  });
+
+  it("leaves out what is not known, and lists refunds", async () => {
+    const { container } = render(
+      <OrderTracking
+        {...BASE}
+        order={{
+          ...ORDER,
+          delivery: undefined,
+          importNote: undefined,
+          recipient: undefined,
+          shippingAddress: undefined,
+          receipt: undefined,
+          refunds: ["S/ 40.00 · 2 de octubre de 2026"],
+        }}
+      />,
+    );
+    expect(screen.queryByRole("region", { name: "Entrega" })).toBeNull();
+    expect(
+      screen.queryByRole("region", { name: "Datos del pedido" }),
+    ).toBeNull();
+    expect(
+      screen.getByRole("region", { name: "Reembolsos" }),
+    ).toHaveTextContent("S/ 40.00");
+    await expectNoAxeViolations(container);
   });
 
   it("renders the order actions instead of the lookup", () => {

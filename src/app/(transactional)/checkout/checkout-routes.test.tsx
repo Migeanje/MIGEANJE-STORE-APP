@@ -13,6 +13,8 @@ import CheckoutPage from "@/app/(transactional)/checkout/page";
 import PaymentPage, {
   metadata as paymentMetadata,
 } from "@/app/(transactional)/checkout/pago/page";
+import { GET as openPlacedOrder } from "@/app/(transactional)/checkout/pedido/route";
+import OrderUnderReviewPage from "@/app/(transactional)/checkout/pedido-en-revision/page";
 import type {
   PayAction,
   PendingPaymentLookup,
@@ -21,6 +23,7 @@ import type { TokenPayAction } from "@/modules/checkout/ui/token-payment";
 import { placeOrderAction } from "@/modules/orders/ui/actions";
 import { payWithTokenAction } from "@/modules/orders/ui/pay-with-token-action";
 import { findPendingPayment } from "@/modules/orders/ui/pending-payment";
+import { expectNoAxeViolations } from "@/test/a11y";
 
 vi.mock("@/modules/checkout/ui/checkout-step.containers", () => ({
   redirectToPendingStep: async () => {
@@ -45,6 +48,20 @@ vi.mock("@/modules/checkout/ui/checkout-step.containers", () => ({
       Paso pago
     </p>
   ),
+}));
+
+const orders = vi.hoisted(() => ({
+  paid: false,
+  path: null as string | null,
+}));
+vi.mock("next/navigation", () => ({
+  redirect: (path: string) => {
+    throw new Error(`NEXT_REDIRECT:${path}`);
+  },
+}));
+vi.mock("@/modules/orders/ui/resume-order", () => ({
+  isCartPaid: async () => orders.paid,
+  resumePlacedOrder: async () => orders.path,
 }));
 
 vi.mock("@/modules/orders/ui/pending-payment", () => ({
@@ -89,8 +106,35 @@ describe("checkout routes", () => {
     expect(paymentMetadata).toEqual({ title: "Pago", robots: NOINDEX });
   });
 
-  it("connects the payment step to the orders module", () => {
-    render(<PaymentPage />);
+  it("opens the order of a cart that was already paid", async () => {
+    orders.paid = true;
+    await expect(PaymentPage()).rejects.toThrow(
+      "NEXT_REDIRECT:/checkout/pedido",
+    );
+    orders.paid = false;
+
+    await expect(openPlacedOrder()).rejects.toThrow("NEXT_REDIRECT:/carrito");
+    orders.path = "/checkout/confirmacion/MG-2026-000042";
+    await expect(openPlacedOrder()).rejects.toThrow(
+      "NEXT_REDIRECT:/checkout/confirmacion/MG-2026-000042",
+    );
+    orders.path = null;
+  });
+
+  it("says a payment is being confirmed, with a way to look again", async () => {
+    const { container } = render(<OrderUnderReviewPage />);
+    expect(
+      screen.getByRole("region", { name: "Ya registramos un pago" }),
+    ).toHaveTextContent("No vuelvas a pagar");
+    expect(screen.getByRole("link", { name: "Ver mi pedido" })).toHaveAttribute(
+      "href",
+      "/checkout/pedido",
+    );
+    await expectNoAxeViolations(container);
+  });
+
+  it("connects the payment step to the orders module", async () => {
+    render(await PaymentPage());
     const step = screen.getByText("Paso pago");
     expect(step).toHaveAttribute("data-pay", "conectado");
     expect(step).toHaveAttribute("data-token", "conectado");

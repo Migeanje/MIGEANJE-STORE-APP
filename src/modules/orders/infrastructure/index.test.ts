@@ -77,16 +77,16 @@ describe("orders composition root", () => {
     expect(attempts.isBlocked("192.0.2.10")).toBe(true);
   });
 
-  it("throws a clear error for DATA_SOURCE=medusa until F3", () => {
+  it("has no mock-only parts with DATA_SOURCE=medusa", () => {
     vi.stubEnv("DATA_SOURCE", "medusa");
     expect(() => getOrderRepository()).toThrow(
-      "DATA_SOURCE=medusa is not implemented yet",
+      "only exists with DATA_SOURCE=mock",
     );
     expect(() => getPaymentGateway()).toThrow(
-      "DATA_SOURCE=medusa is not implemented yet",
+      "only exists with DATA_SOURCE=mock",
     );
     expect(() => getReconciliationLog()).toThrow(
-      "DATA_SOURCE=medusa is not implemented yet",
+      "only exists with DATA_SOURCE=mock",
     );
   });
 });

@@ -2,13 +2,14 @@
 import { describe, expect, it } from "vitest";
 import { anOrder, fakeOrders } from "@/modules/orders/testing/order-builders";
 import { createAttemptLimiter } from "@/shared/lib/attempt-limiter";
+import { createOrderLookup } from "./order-lookup";
 import { trackOrder } from "./track-order";
 
 function setup(maxFailures = 2) {
   const order = anOrder();
   const { repository } = fakeOrders([order]);
   const attempts = createAttemptLimiter({ maxFailures, windowMs: 60_000 });
-  return { order, deps: { orders: repository, attempts } };
+  return { order, deps: { orders: createOrderLookup(repository), attempts } };
 }
 
 const RIGHT = { number: "MG-2026-000123", email: "ana@correo.pe" };
@@ -23,7 +24,10 @@ describe("trackOrder", () => {
         number: "mg 2026 000123",
         email: "ANA@correo.pe",
       }),
-    ).toEqual({ ok: true, order });
+    ).toEqual({
+      ok: true,
+      access: { number: order.number, accessToken: order.accessToken },
+    });
   });
 
   it("answers the same for a wrong email and an unknown number, counting both", async () => {
@@ -84,6 +88,24 @@ describe("trackOrder", () => {
     for (let lookup = 0; lookup < 3; lookup += 1) {
       await trackOrder(deps, { clientKeys: ["browser:a"], ...RIGHT });
     }
+    expect(deps.attempts.isBlocked("browser:a")).toBe(false);
+  });
+
+  it("passes on the backend's own pause without counting a failure", async () => {
+    const { deps } = setup(1);
+    const orders = {
+      ...deps.orders,
+      identify: async () => "too_many_attempts" as const,
+    };
+    expect(
+      await trackOrder(
+        { ...deps, orders },
+        {
+          clientKeys: ["browser:a"],
+          ...RIGHT,
+        },
+      ),
+    ).toEqual({ ok: false, reason: "too_many_attempts" });
     expect(deps.attempts.isBlocked("browser:a")).toBe(false);
   });
 

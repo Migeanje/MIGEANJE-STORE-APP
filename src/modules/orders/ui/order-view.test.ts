@@ -98,7 +98,7 @@ describe("orderConfirmationView", () => {
     expect(view.backorderNote).toBe(
       "Tu pedido incluye productos en importación: los pedimos al proveedor apenas confirmamos tu pago y llegan en 15–20 días hábiles. Te lo enviamos completo cuando todo esté disponible; puedes seguir cada paso con tu número de pedido.",
     );
-    expect(view.nextSteps[1]).toBe(
+    expect(view.nextSteps?.[1]).toBe(
       "Cuando lleguen tus productos en importación, preparamos tu pedido completo.",
     );
     expect(view.shippingAddress).toEqual([

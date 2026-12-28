@@ -6,7 +6,7 @@ import {
   type OrderConfirmationProps,
 } from "./order-confirmation";
 
-const PROPS: OrderConfirmationProps = {
+const PROPS = {
   orderNumber: "MG-2026-004521",
   email: "ana@correo.pe",
   delivery: {
@@ -44,7 +44,7 @@ const PROPS: OrderConfirmationProps = {
   },
   trackingHref: "/pedidos/seguimiento?numero=MG-2026-004521",
   continueHref: "/",
-};
+} satisfies OrderConfirmationProps;
 
 describe("OrderConfirmation", () => {
   it("thanks the customer and shows the order number in mono", () => {
@@ -89,6 +89,25 @@ describe("OrderConfirmation", () => {
     expect(
       screen.getByRole("region", { name: "Resumen del pedido" }),
     ).toHaveTextContent("Nano Charger 45W Smart Display");
+  });
+
+  it("leaves out what is not known", async () => {
+    const { container } = render(
+      <OrderConfirmation
+        {...PROPS}
+        email={undefined}
+        delivery={undefined}
+        receipt={undefined}
+        shippingAddress={undefined}
+        nextSteps={undefined}
+      />,
+    );
+    for (const name of ["Entrega", "Próximos pasos", "Datos del pedido"]) {
+      expect(screen.queryByRole("region", { name })).toBeNull();
+    }
+    expect(screen.queryByText(/Te enviaremos/)).toBeNull();
+    expect(screen.getByText(/Guarda tu número/)).toBeInTheDocument();
+    await expectNoAxeViolations(container);
   });
 
   it("links to tracking and back to the store", () => {

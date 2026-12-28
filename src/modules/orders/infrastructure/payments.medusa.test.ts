@@ -29,8 +29,8 @@ type State = {
   shippingOptions?: number;
   /** What a new payment session is made for, when it is not the total. */
   sessionAmount?: number;
-  /** The cart can no longer be read. */
-  unreadable?: boolean;
+  /** The cart can no longer be read: it answers this status. */
+  unreadable?: number;
 };
 
 const refuse = (status: number, code?: string) =>
@@ -91,7 +91,9 @@ function setup(
     calls.push({ route, body, headers: new Headers(init?.headers) });
     switch (route) {
       case `GET /store/carts/${CART}`:
-        return state.unreadable ? refuse(500) : Response.json({ cart: cart() });
+        return state.unreadable
+          ? refuse(state.unreadable)
+          : Response.json({ cart: cart() });
       case "POST /store/payment-collections":
         state.collection = { id: "paycol_1", sessions: [] };
         return Response.json({
@@ -421,7 +423,7 @@ describe("pay", () => {
       async (_, answer) => {
         const { payments } = setup([
           (state) => {
-            state.unreadable = true;
+            state.unreadable = 500;
             return answer();
           },
         ]);
@@ -506,6 +508,45 @@ describe("pay", () => {
     expect(log).toContain("something_new");
     expect(log).not.toContain("tkn_");
     expect(log).not.toContain(REQUEST.email);
+  });
+});
+
+describe("placedOrder", () => {
+  it("finds the order of a completed cart", async () => {
+    const { payments } = setup([orderAnswer], { completed: true });
+    expect(await payments.placedOrder(CART)).toEqual({
+      orderId: "order_01TEST",
+      number: "MG-2026-000042",
+    });
+  });
+
+  it("never completes a cart that is still open", async () => {
+    const { payments, completed } = setup([]);
+    expect(await payments.placedOrder(CART)).toBeNull();
+    expect(completed()).toHaveLength(0);
+  });
+});
+
+describe("placedOrder, when Medusa does not cooperate", () => {
+  it.each([429, 409, 500])(
+    "is unconfirmed when the order of a completed cart answers %d",
+    async (status) => {
+      const { payments } = setup([() => refuse(status)], { completed: true });
+      expect(await payments.placedOrder(CART)).toBe("unconfirmed");
+    },
+  );
+
+  it("is null for a cart that no longer exists", async () => {
+    const { payments } = setup([], { unreadable: 404 });
+    expect(await payments.placedOrder(CART)).toBeNull();
+    expect(await payments.isCompleted(CART)).toBe(false);
+  });
+
+  it("tells a completed cart without spending an attempt", async () => {
+    const paid = setup([], { completed: true });
+    expect(await paid.payments.isCompleted(CART)).toBe(true);
+    expect(paid.completed()).toHaveLength(0);
+    expect(await setup([]).payments.isCompleted(CART)).toBe(false);
   });
 });
 

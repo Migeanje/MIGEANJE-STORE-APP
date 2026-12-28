@@ -82,6 +82,11 @@ export function orderPlacedOn(
   };
 }
 
+/** When a status was reached: "2 oct. 2026, 10:00 a. m.". */
+export function reachedAt(at: string) {
+  return { label: TIME_FORMAT.format(new Date(at)), dateTime: at };
+}
+
 function step(
   entry: TimelineEntry,
   current: OrderStatus,
@@ -95,12 +100,7 @@ function step(
     description: ORDER_STATUS_DESCRIPTIONS[entry.status],
     state,
     ...(entry.at && state !== "pending"
-      ? {
-          reachedAt: {
-            label: TIME_FORMAT.format(new Date(entry.at)),
-            dateTime: entry.at,
-          },
-        }
+      ? { reachedAt: reachedAt(entry.at) }
       : {}),
   };
 }

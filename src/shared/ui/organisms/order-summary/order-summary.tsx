@@ -18,7 +18,7 @@ export type OrderSummaryLine = {
   /** Unit price × quantity, in céntimos. */
   lineTotal: number;
   /** The label carries the lead time, e.g. "En importación · llega en 15–20 días". */
-  availability: { status: AvailabilityStatus; label: string };
+  availability?: { status: AvailabilityStatus; label: string };
 };
 
 export type OrderSummaryProps = Omit<ComponentProps<"section">, "children"> & {
@@ -81,9 +81,11 @@ function SummaryBody({
               <Text size="body-sm" tone="muted">
                 Cantidad: {line.quantity}
               </Text>
-              <AvailabilityIndicator status={line.availability.status}>
-                {line.availability.label}
-              </AvailabilityIndicator>
+              {line.availability ? (
+                <AvailabilityIndicator status={line.availability.status}>
+                  {line.availability.label}
+                </AvailabilityIndicator>
+              ) : null}
             </div>
             <Price amount={line.lineTotal} size="sm" className="shrink-0" />
           </li>

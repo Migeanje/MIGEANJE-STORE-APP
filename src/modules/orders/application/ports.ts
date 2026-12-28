@@ -1,6 +1,7 @@
 import type { CardToken } from "@/modules/checkout/domain/card-token";
 import type { PaymentCard } from "@/modules/checkout/domain/payment-card";
 import type { Order, UnpaidOrder } from "@/modules/orders/domain/order";
+import type { FoundOrder } from "@/modules/orders/domain/order-overview";
 
 /**
  * Port: where orders are kept (in memory for `DATA_SOURCE=mock`, Medusa
@@ -22,6 +23,23 @@ export interface OrderRepository {
    * (the account's "Mis pedidos").
    */
   findByEmail(email: string): Promise<Order[]>;
+}
+
+/** What lets a browser open one order: its number plus a secret. */
+export type OrderAccess = { number: string; accessToken: string };
+
+/** Port: reading one order as its buyer, without an account. */
+export interface OrderLookup {
+  /**
+   * The access of the order with this number whose buyer used this email
+   * (both as typed). Null for an unknown number and a wrong email alike.
+   */
+  identify(
+    number: string,
+    email: string,
+  ): Promise<OrderAccess | null | "too_many_attempts">;
+  /** The order of an access, or null when it is wrong or no longer valid. */
+  open(access: OrderAccess): Promise<FoundOrder | null>;
 }
 
 /** What to charge, in céntimos. The card is never stored by anyone. */
@@ -89,8 +107,10 @@ export type PaymentDecline =
   | "try_again"
   | "authentication_failed";
 
+export type PlacedOrder = { orderId: string; number: string };
+
 export type PaymentOutcome =
-  | { kind: "placed"; orderId: string; number: string }
+  | ({ kind: "placed" } & PlacedOrder)
   /** Nothing was charged. */
   | { kind: "declined"; reason: PaymentDecline }
   /** Nothing was charged yet: the bank wants to verify this same token. */
@@ -118,6 +138,13 @@ export type PaymentRequest = {
 export interface CheckoutPayments {
   /** Whether this cart may already be charged without an order. */
   isPending(cartId: string): Promise<boolean>;
+  /** Whether this cart was paid and is an order now. */
+  isCompleted(cartId: string): Promise<boolean>;
+  /**
+   * The order this cart became, or null while it is still a cart.
+   * "unconfirmed" when it is an order that cannot be read right now.
+   */
+  placedOrder(cartId: string): Promise<PlacedOrder | "unconfirmed" | null>;
   /** Throws only before anything could be charged. */
   pay(request: PaymentRequest): Promise<PaymentOutcome>;
 }

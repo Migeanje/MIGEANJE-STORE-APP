@@ -9,7 +9,7 @@ import type { PendingPayment } from "./pay-action";
 
 export type PaymentPendingNoticeProps = PendingPayment & {
   /** Outline level of the title (the payment step's own title is an h2). */
-  headingLevel?: 3 | 4;
+  headingLevel?: 2 | 3 | 4;
 };
 
 /**

@@ -124,7 +124,7 @@ describe("orderTrackingView", () => {
       status: "backorder",
       label: "En importación · llega en 15–20 días",
     });
-    expect(view.delivery.detail).toBe(
+    expect(view.delivery?.detail).toBe(
       "Envío a Arequipa · 18–25 días hábiles (15–20 de importación)",
     );
   });

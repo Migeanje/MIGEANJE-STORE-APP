@@ -23,15 +23,17 @@ export type TrackedOrder = {
   /** E.g. where the updates go, with the email partly hidden. */
   updatesNote?: string;
   /** Estimated (or actual) delivery + shipping detail. */
-  delivery: { title: string; detail: string };
+  delivery?: { title: string; detail: string };
   /** What "En importación" means; only while the order is importing. */
   importNote?: { title: string; paragraphs: readonly string[] };
   /** Partly hidden on a public page, e.g. "Ana P.". */
-  recipient: string;
+  recipient?: string;
   /** Partly hidden address, one line per item. */
-  shippingAddress: readonly string[];
+  shippingAddress?: readonly string[];
   /** The receipt type, without document numbers. */
-  receipt: string;
+  receipt?: string;
+  /** Money given back, e.g. "S/ 40.00 · 2 de octubre de 2026". */
+  refunds?: readonly string[];
   summary: Omit<OrderSummaryProps, "title" | "collapsible">;
 };
 
@@ -140,68 +142,87 @@ function OrderDetails({
             ) : null}
           </section>
 
-          <Panel title="Entrega">
-            <div className="flex flex-col gap-1">
-              <Text className="font-medium text-pretty">
-                {order.delivery.title}
-              </Text>
-              <Text size="body-sm" tone="muted" mono>
-                {order.delivery.detail}
-              </Text>
-            </div>
-            {order.importNote ? (
-              <div className="flex gap-3 rounded-md border bg-surface-raised p-4">
-                <PackageSearch
-                  aria-hidden="true"
-                  className="mt-0.5 size-5 shrink-0 text-foreground"
-                />
-                <div className="flex flex-col gap-2">
-                  <Heading level={3} className="text-body font-medium">
-                    {order.importNote.title}
-                  </Heading>
-                  {order.importNote.paragraphs.map((paragraph) => (
-                    <Text
-                      key={paragraph}
-                      size="body-sm"
-                      className="text-pretty"
-                    >
-                      {paragraph}
-                    </Text>
-                  ))}
-                </div>
-              </div>
-            ) : null}
-          </Panel>
+          {order.refunds ? (
+            <Panel title="Reembolsos">
+              <ul className="flex flex-col gap-1">
+                {order.refunds.map((refund, index) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: two equal refunds on one day read the same, and the list never reorders.
+                  <li key={index} className="text-body text-foreground">
+                    {refund}
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          ) : null}
 
-          <Panel title="Datos del pedido">
-            <dl className="grid gap-4 sm:grid-cols-2">
+          {order.delivery ? (
+            <Panel title="Entrega">
               <div className="flex flex-col gap-1">
-                <dt className="text-body-sm text-muted-foreground">
-                  Recibe el pedido
-                </dt>
-                <dd className="text-body text-foreground">{order.recipient}</dd>
+                <Text className="font-medium text-pretty">
+                  {order.delivery.title}
+                </Text>
+                <Text size="body-sm" tone="muted" mono>
+                  {order.delivery.detail}
+                </Text>
               </div>
-              <div className="flex flex-col gap-1">
-                <dt className="text-body-sm text-muted-foreground">
-                  Dirección de entrega
-                </dt>
-                <dd className="flex flex-col text-body text-foreground">
-                  {order.shippingAddress.map((line) => (
-                    <span key={line}>{line}</span>
-                  ))}
-                </dd>
-              </div>
-              <div className="flex flex-col gap-1">
-                <dt className="text-body-sm text-muted-foreground">
-                  Comprobante
-                </dt>
-                <dd className="text-body text-foreground">{order.receipt}</dd>
-              </div>
-            </dl>
-            <Text size="body-sm" tone="muted" className="text-pretty">
-              Por tu seguridad, aquí mostramos solo parte de tus datos.
-            </Text>
-          </Panel>
+              {order.importNote ? (
+                <div className="flex gap-3 rounded-md border bg-surface-raised p-4">
+                  <PackageSearch
+                    aria-hidden="true"
+                    className="mt-0.5 size-5 shrink-0 text-foreground"
+                  />
+                  <div className="flex flex-col gap-2">
+                    <Heading level={3} className="text-body font-medium">
+                      {order.importNote.title}
+                    </Heading>
+                    {order.importNote.paragraphs.map((paragraph) => (
+                      <Text
+                        key={paragraph}
+                        size="body-sm"
+                        className="text-pretty"
+                      >
+                        {paragraph}
+                      </Text>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+            </Panel>
+          ) : null}
+
+          {order.recipient && order.shippingAddress && order.receipt ? (
+            <Panel title="Datos del pedido">
+              <dl className="grid gap-4 sm:grid-cols-2">
+                <div className="flex flex-col gap-1">
+                  <dt className="text-body-sm text-muted-foreground">
+                    Recibe el pedido
+                  </dt>
+                  <dd className="text-body text-foreground">
+                    {order.recipient}
+                  </dd>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <dt className="text-body-sm text-muted-foreground">
+                    Dirección de entrega
+                  </dt>
+                  <dd className="flex flex-col text-body text-foreground">
+                    {order.shippingAddress.map((line) => (
+                      <span key={line}>{line}</span>
+                    ))}
+                  </dd>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <dt className="text-body-sm text-muted-foreground">
+                    Comprobante
+                  </dt>
+                  <dd className="text-body text-foreground">{order.receipt}</dd>
+                </div>
+              </dl>
+              <Text size="body-sm" tone="muted" className="text-pretty">
+                Por tu seguridad, aquí mostramos solo parte de tus datos.
+              </Text>
+            </Panel>
+          ) : null}
 
           {actions ? <div>{actions}</div> : null}
         </div>

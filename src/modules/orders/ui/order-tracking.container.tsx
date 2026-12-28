@@ -1,11 +1,7 @@
-import { findOrderWithAccessToken } from "@/modules/orders/application/find-order";
-import {
-  normalizeOrderNumber,
-  type Order,
-} from "@/modules/orders/domain/order";
+import { normalizeOrderNumber } from "@/modules/orders/domain/order";
 import {
   getDemoTracking,
-  getOrderRepository,
+  getOrderLookup,
 } from "@/modules/orders/infrastructure";
 import { readOrderAccess } from "@/modules/orders/infrastructure/order-access-cookie";
 import { Button } from "@/shared/ui/atoms/button";
@@ -17,6 +13,7 @@ import {
   TRACKING_COPY,
   trackingHelpLinks,
 } from "./order-copy";
+import { overviewTrackingView } from "./order-overview-view";
 import { orderTrackingHref } from "./order-paths";
 import { OrderTrackingForm } from "./order-tracking-form";
 import { orderTrackingView } from "./order-tracking-view";
@@ -33,11 +30,11 @@ async function rememberedOrder(numero: string | undefined) {
   if (numero !== undefined && normalizeOrderNumber(numero) !== access.number) {
     return null;
   }
-  return findOrderWithAccessToken(
-    getOrderRepository(),
-    access.number,
-    access.accessToken,
-  );
+  const found = await getOrderLookup().open(access);
+  if (!found) return null;
+  return found.detail === "full"
+    ? orderTrackingView(found.order)
+    : overviewTrackingView(found.order);
 }
 
 function demoHint() {
@@ -72,12 +69,12 @@ function trackAnotherOrder() {
  * prefilled and, with mock data, the demo orders.
  */
 export async function OrderTrackingContainer({ numero }: { numero?: string }) {
-  const order: Order | null = await rememberedOrder(numero);
+  const order = await rememberedOrder(numero);
   if (order) {
     return (
       <OrderTracking
         intro={TRACKING_COPY.intro}
-        order={orderTrackingView(order)}
+        order={order}
         orderActions={trackAnotherOrder()}
         helpLinks={trackingHelpLinks(order.number)}
       />
