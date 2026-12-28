@@ -91,12 +91,20 @@ describe("OrderConfirmation", () => {
     ).toHaveTextContent("Nano Charger 45W Smart Display");
   });
 
+  it("explains a backorder without a delivery estimate", () => {
+    render(<OrderConfirmation {...PROPS} delivery={undefined} />);
+    expect(screen.getByRole("region", { name: "Entrega" })).toHaveTextContent(
+      "productos en importación",
+    );
+  });
+
   it("leaves out what is not known", async () => {
     const { container } = render(
       <OrderConfirmation
         {...PROPS}
         email={undefined}
         delivery={undefined}
+        backorderNote={undefined}
         receipt={undefined}
         shippingAddress={undefined}
         nextSteps={undefined}

@@ -155,16 +155,18 @@ function OrderDetails({
             </Panel>
           ) : null}
 
-          {order.delivery ? (
+          {order.delivery || order.importNote ? (
             <Panel title="Entrega">
-              <div className="flex flex-col gap-1">
-                <Text className="font-medium text-pretty">
-                  {order.delivery.title}
-                </Text>
-                <Text size="body-sm" tone="muted" mono>
-                  {order.delivery.detail}
-                </Text>
-              </div>
+              {order.delivery ? (
+                <div className="flex flex-col gap-1">
+                  <Text className="font-medium text-pretty">
+                    {order.delivery.title}
+                  </Text>
+                  <Text size="body-sm" tone="muted" mono>
+                    {order.delivery.detail}
+                  </Text>
+                </div>
+              ) : null}
               {order.importNote ? (
                 <div className="flex gap-3 rounded-md border bg-surface-raised p-4">
                   <PackageSearch

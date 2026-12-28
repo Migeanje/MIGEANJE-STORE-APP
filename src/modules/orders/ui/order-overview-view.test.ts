@@ -99,6 +99,41 @@ describe("overviewTrackingView", () => {
   });
 });
 
+describe("an order being imported", () => {
+  const importing = anOverview({
+    status: "en_importacion",
+    timeline: [
+      { status: "pagado", at: AT },
+      { status: "en_importacion", at: AT },
+      { status: "preparando", at: null },
+      { status: "en_camino", at: null },
+      { status: "entregado", at: null },
+    ],
+  });
+
+  it("explains the import on its status, promising no date and no email", () => {
+    const view = overviewTrackingView(importing);
+    expect(view.status).toBe("En importación");
+    expect(view.importNote?.title).toBe("Tu pedido está en importación");
+    expect(JSON.stringify(view.importNote)).not.toMatch(
+      /te escribiremos|días/i,
+    );
+    expect(overviewTrackingView(anOverview()).importNote).toBeUndefined();
+  });
+
+  it("does not say it is being prepared right after paying", () => {
+    const view = overviewConfirmationView(importing);
+    expect(view.backorderNote).toMatch(/en importación/);
+    expect(view.nextSteps?.[0]).toBe(
+      "Confirmamos tu pago y pedimos tus productos en importación.",
+    );
+    expect(JSON.stringify(view)).not.toMatch(/correo/i);
+    expect(
+      overviewConfirmationView(anOverview()).backorderNote,
+    ).toBeUndefined();
+  });
+});
+
 describe("overviewConfirmationView", () => {
   it("promises no email: the backend sends none yet", () => {
     const view = overviewConfirmationView(anOverview());

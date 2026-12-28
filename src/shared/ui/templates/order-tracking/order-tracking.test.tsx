@@ -170,6 +170,15 @@ describe("OrderTracking", () => {
     await expectNoAxeViolations(container);
   });
 
+  it("explains the import without a delivery estimate", () => {
+    render(
+      <OrderTracking {...BASE} order={{ ...ORDER, delivery: undefined }} />,
+    );
+    expect(screen.getByRole("region", { name: "Entrega" })).toHaveTextContent(
+      "Tu pedido está en importación",
+    );
+  });
+
   it("renders the order actions instead of the lookup", () => {
     render(
       <OrderTracking
