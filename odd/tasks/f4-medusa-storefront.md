@@ -28,7 +28,7 @@ Delivery: one slice at a time, branch from `main` → PR → the owner merges wi
 - [x] T7a (S6) Checkout steps: contact, receipt, shipping rates. Route: inline. Branch `feat/f4-checkout-steps-medusa`.
 - [x] T7b (S6) Payment with simulated Culqi: token in the browser, session, complete, pending notice, 3DS. High risk (money): reviewed and verified. Route: inline. Branch `feat/f4-payment-medusa`.
 - [x] T8 (S7) Orders, confirmation, tracking. Route: inline. Branch `feat/f4-orders-medusa`.
-- [ ] T9a (S8) Libro de Reclamaciones. Route: inline. Branch `feat/f4-complaints-medusa`. Written; live check pending.
+- [x] T9a (S8) Libro de Reclamaciones. Route: inline. Branch `feat/f4-complaints-medusa`.
 - [ ] T9b (S8) "En importación". BLOCKED: F3c (its branch `feat/f3c-procurement-sell`).
 
 ## Log
@@ -92,3 +92,5 @@ Delivery: one slice at a time, branch from `main` → PR → the owner merges wi
 - L57 (2026-12-28). T8 merged by the owner with squash: PR #8, main 97dfe38. The API's complaints book is merged (its PR #23, 77237c1).
 - L58. T9 split in two: T9a complaints, T9b "En importación", which F3c has ready on a branch: no new route, only new values (`backorder` with lead time and at most 2 units, `en_importacion` in the order status).
 - L59. T9a written test-first against the merged contract. Live check pending: the owner's API still runs 374a331, without the complaints module.
+- L60 (2026-12-28). T9a checked live against API main @ 77237c1: Hoja filed with its constancia, refresh, a stranger sees nothing, the form without JavaScript, the same submission with another text (explained, new id). Found and fixed test-first: with the connection cut, the page showed the error boundary, lost what was typed and would have filed a second Hoja; now sending again opened the same 000000003-2026. The owner's development book keeps 000000001 to 000000003-2026, marked as tests: sheets are never deleted.
+- L61. The provider prints "Por definir" until the business identity is set, in the API (`BUSINESS_*`) and in `shared/config/business.ts`.

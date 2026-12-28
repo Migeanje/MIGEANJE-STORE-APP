@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
 import { type ComponentProps, type ReactNode, useMemo } from "react";
 import type { Resolver } from "react-hook-form";
 import type { UbigeoTree } from "@/modules/checkout/domain/ubigeo";
@@ -9,6 +10,7 @@ import {
   DOCUMENT_TYPE_LABELS,
   ERROR_SUMMARY_TITLE,
 } from "@/modules/checkout/ui/checkout-copy";
+import { readFormValues } from "@/modules/checkout/ui/checkout-forms";
 import { ubigeoOptions } from "@/modules/checkout/ui/checkout-view";
 import { useCheckoutForm } from "@/modules/checkout/ui/use-checkout-form";
 import type { FileComplaintInput } from "@/modules/complaints/application/file-complaint";
@@ -17,6 +19,7 @@ import {
   GOOD_TYPES,
   RESPONSE_CHANNELS,
 } from "@/modules/complaints/domain/complaint";
+import { useHydrated } from "@/shared/lib/use-hydrated";
 import { Button } from "@/shared/ui/atoms/button";
 import { FieldError } from "@/shared/ui/atoms/field-error";
 import { Input } from "@/shared/ui/atoms/input";
@@ -30,6 +33,7 @@ import { RadioCards } from "@/shared/ui/molecules/radio-cards";
 import { UbigeoFields } from "@/shared/ui/molecules/ubigeo-fields";
 import {
   COMPLAINT_BOOK_COPY,
+  FILING_UNCONFIRMED,
   GOOD_TYPE_LABELS,
   KIND_DEFINITIONS,
   KIND_LABELS,
@@ -88,6 +92,28 @@ const complaintResolver = ((values, context, options) =>
     context,
     options as never,
   )) as Resolver<ComplaintFormValues, unknown, FileComplaintInput>;
+
+/**
+ * When the answer never arrives (the connection dropped, say), the Hoja may be
+ * filed. What was typed and its submission stay on the page, so sending it
+ * again files no second one.
+ */
+function keepingTheHoja(action: FileComplaintAction): FileComplaintAction {
+  return async (previous, data) => {
+    try {
+      return await action(previous, data);
+    } catch (error) {
+      // The redirect to the constancia also arrives as an error.
+      unstable_rethrow(error);
+      return {
+        values: readFormValues(data, COMPLAINT_FIELDS),
+        errors: {},
+        formError: FILING_UNCONFIRMED,
+        attempt: previous.attempt + 1,
+      };
+    }
+  };
+}
 
 const checkboxClassName =
   "mt-0.5 size-5 shrink-0 cursor-pointer accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
@@ -154,6 +180,7 @@ export function ComplaintSheetForm({
   ubigeo,
   privacyHref,
 }: ComplaintSheetFormProps) {
+  const hydrated = useHydrated();
   const {
     form,
     state,
@@ -165,7 +192,8 @@ export function ComplaintSheetForm({
     errors,
     summaryItems,
   } = useCheckoutForm({
-    action,
+    // Until then the form posts natively, which needs the server action itself.
+    action: hydrated ? keepingTheHoja(action) : action,
     initialState,
     resolver: complaintResolver,
     fields: COMPLAINT_FIELDS,
