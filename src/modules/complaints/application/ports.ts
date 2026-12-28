@@ -3,12 +3,41 @@ import type {
   ComplaintSheet,
   NewComplaint,
 } from "@/modules/complaints/domain/complaint";
+import type { FileComplaintInput } from "./file-complaint";
 
 export type { UbigeoDirectory };
 
+/** What lets a browser open one sheet: its number plus a secret. */
+export type ComplaintAccess = { number: string; accessToken: string };
+
+export type FilingResult =
+  | {
+      ok: true;
+      access: ComplaintAccess;
+      /** Filed, but the copy or its record failed (for the server log). */
+      copyProblem?: { copy: "sent" | "failed"; failure: string };
+    }
+  /** Nothing was filed. */
+  | { ok: false; error: "unknown_ubigeo" | "too_many" }
+  /** This submission was filed before with other data. */
+  | { ok: false; error: "already_filed" }
+  /** Nobody can say: sending the same submission again is safe. */
+  | { ok: false; error: "unconfirmed"; failure: string };
+
+/** Port: the Libro de Reclamaciones as the pages use it. */
+export interface ComplaintBook {
+  /**
+   * Files a Hoja and sends its copy. The same submission id with the same
+   * data answers the sheet already filed. Throws only when nothing was filed.
+   */
+  file(submissionId: string, input: FileComplaintInput): Promise<FilingResult>;
+  /** The sheet of an access, or null when wrong or no longer valid. */
+  open(access: ComplaintAccess): Promise<ComplaintSheet | null>;
+}
+
 /**
  * Port: the Libro de Reclamaciones itself, where filed sheets are kept (in
- * memory for `DATA_SOURCE=mock`; the backend in F3). Sheets are legal
+ * memory for `DATA_SOURCE=mock`; Medusa keeps its own). Sheets are legal
  * records: never deleted, and only the copy's delivery is recorded later.
  */
 export interface ComplaintRepository {

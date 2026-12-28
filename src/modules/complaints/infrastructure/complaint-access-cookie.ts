@@ -2,6 +2,7 @@
 // server actions write it.
 import "server-only";
 import { cookies } from "next/headers";
+import type { ComplaintAccess } from "@/modules/complaints/application/ports";
 
 export const COMPLAINT_ACCESS_COOKIE = "mg_complaint";
 
@@ -23,8 +24,6 @@ export function complaintAccessCookieOptions(
     maxAge: ONE_HOUR_IN_SECONDS,
   } as const;
 }
-
-export type ComplaintAccess = { number: string; accessToken: string };
 
 /** The sheet this browser may open, or null (missing or malformed cookie). */
 export async function readComplaintAccess(): Promise<ComplaintAccess | null> {

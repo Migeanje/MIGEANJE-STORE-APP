@@ -1,23 +1,21 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { getUbigeoDirectory } from "@/modules/checkout/infrastructure";
+import * as z from "zod";
 import { CONTACT_MESSAGES } from "@/modules/checkout/ui/checkout-copy";
 import {
   fieldErrorsOf,
   readFormValues,
 } from "@/modules/checkout/ui/checkout-forms";
-import {
-  type FileComplaintResult,
-  fileComplaint,
-} from "@/modules/complaints/application/file-complaint";
-import {
-  getComplaintNotifier,
-  getComplaintRepository,
-} from "@/modules/complaints/infrastructure";
+import type { FilingResult } from "@/modules/complaints/application/ports";
+import { getComplaintBook } from "@/modules/complaints/infrastructure";
 import { writeComplaintAccess } from "@/modules/complaints/infrastructure/complaint-access-cookie";
-import { business } from "@/shared/config/business";
-import { FILING_FAILURE } from "./complaint-copy";
+import {
+  ALREADY_FILED,
+  FILING_FAILURE,
+  FILING_UNCONFIRMED,
+  TOO_MANY_FILINGS,
+} from "./complaint-copy";
 import {
   COMPLAINT_FIELDS,
   type ComplaintFormState,
@@ -72,17 +70,24 @@ export async function fileComplaintAction(
     };
   }
 
-  let result: FileComplaintResult;
+  // A missing or broken id never stops a Hoja: it only loses its protection
+  // against being filed twice.
+  const submissionId = z.uuid().safeParse(values.submissionId).success
+    ? values.submissionId
+    : crypto.randomUUID();
+  const failed = (
+    formError: ComplaintFormState["formError"],
+    nextSubmissionId = submissionId,
+  ): ComplaintFormState => ({
+    values: { ...values, submissionId: nextSubmissionId },
+    errors: {},
+    formError,
+    attempt,
+  });
+
+  let result: FilingResult;
   try {
-    result = await fileComplaint(
-      {
-        complaints: getComplaintRepository(),
-        notifier: getComplaintNotifier(),
-        ubigeo: getUbigeoDirectory(),
-        provider: business,
-      },
-      parsed.data,
-    );
+    result = await getComplaintBook().file(submissionId, parsed.data);
   } catch (error) {
     // Nothing was filed: trying again is safe. The message only, never the
     // sheet (it carries personal data).
@@ -90,33 +95,49 @@ export async function fileComplaintAction(
       "Filing a complaint failed:",
       error instanceof Error ? error.message : "unknown error",
     );
-    return { values, errors: {}, formError: FILING_FAILURE, attempt };
+    return failed(FILING_FAILURE);
   }
 
   if (!result.ok) {
-    return {
-      values,
-      errors: { distrito: CONTACT_MESSAGES.ubigeoUnknown },
-      formError: null,
-      attempt,
-    };
+    switch (result.error) {
+      case "unknown_ubigeo":
+        return {
+          values,
+          errors: { distrito: CONTACT_MESSAGES.ubigeoUnknown },
+          formError: null,
+          attempt,
+        };
+      case "too_many":
+        return failed(TOO_MANY_FILINGS);
+      case "already_filed":
+        return failed(ALREADY_FILED, crypto.randomUUID());
+      case "unconfirmed":
+        console.error(
+          JSON.stringify({
+            event: "complaint_filing_unconfirmed",
+            submissionId,
+            failure: result.failure,
+          }),
+        );
+        return failed(FILING_UNCONFIRMED);
+    }
   }
 
-  const { sheet } = result;
-  if (result.copyFailure !== undefined) {
+  const { access, copyProblem } = result;
+  if (copyProblem) {
     // Filed, but the copy (or its record) failed: someone must resend it.
     // One structured event, without personal data.
     console.error(
       JSON.stringify({
         event:
-          result.copy === "failed"
+          copyProblem.copy === "failed"
             ? "complaint_copy_failed"
             : "complaint_copy_not_recorded",
-        complaintNumber: sheet.number,
-        failure: result.copyFailure,
+        complaintNumber: access.number,
+        failure: copyProblem.failure,
       }),
     );
   }
-  await writeComplaintAccess(sheet);
-  redirect(complaintReceiptPath(sheet.number));
+  await writeComplaintAccess(access);
+  redirect(complaintReceiptPath(access.number));
 }

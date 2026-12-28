@@ -28,7 +28,7 @@ export async function ComplaintBookContainer({ pedido }: { pedido?: string }) {
       form={
         <ComplaintSheetForm
           action={fileComplaintAction}
-          initialState={complaintFormInitialState(pedido)}
+          initialState={complaintFormInitialState(pedido, crypto.randomUUID())}
           ubigeo={ubigeo}
           privacyHref={PRIVACY_PATH}
         />

@@ -23,11 +23,11 @@ describe("complaints composition root", () => {
     expect(isDemoComplaintBook()).toBe(true);
   });
 
-  it("refuses Medusa until its adapters exist", () => {
+  it("has no mock book or outbox with Medusa", () => {
     vi.stubEnv("DATA_SOURCE", "medusa");
 
-    expect(() => getComplaintRepository()).toThrow(/F3/);
-    expect(() => getComplaintNotifier()).toThrow(/F3/);
+    expect(() => getComplaintRepository()).toThrow(/DATA_SOURCE=mock/);
+    expect(() => getComplaintNotifier()).toThrow(/DATA_SOURCE=mock/);
     expect(getComplaintOutbox()).toBeNull();
     expect(isDemoComplaintBook()).toBe(false);
   });

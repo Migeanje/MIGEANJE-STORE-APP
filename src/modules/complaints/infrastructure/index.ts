@@ -2,11 +2,22 @@
 // from a Client Component into a build error: complaint sheets hold personal
 // data.
 import "server-only";
+import { getUbigeoDirectory } from "@/modules/checkout/infrastructure";
+import {
+  createComplaintBook,
+  type Submissions,
+} from "@/modules/complaints/application/complaint-book";
 import type {
+  ComplaintBook,
   ComplaintNotifier,
   ComplaintRepository,
 } from "@/modules/complaints/application/ports";
+import { business } from "@/shared/config/business";
 import { readDataSource } from "@/shared/lib/data-source";
+import { createMedusaClient } from "@/shared/lib/medusa/client";
+import { readMedusaConfig } from "@/shared/lib/medusa/config";
+import { requestIdentityHeaders } from "@/shared/lib/medusa/request-identity";
+import { createMedusaComplaintBook } from "./complaint-book.medusa";
 import { createInMemoryComplaintRepository } from "./in-memory-complaint-repository";
 import {
   createMockComplaintNotifier,
@@ -20,18 +31,44 @@ import {
 // complaint-copy.ts).
 const MOCK_BOOK = Symbol.for("migeanje-store.complaints.mock-repository");
 const MOCK_OUTBOX = Symbol.for("migeanje-store.complaints.mock-notifier");
+const MOCK_SUBMISSIONS = Symbol.for(
+  "migeanje-store.complaints.mock-submissions",
+);
 type MockComplaintsGlobal = typeof globalThis & {
   [MOCK_BOOK]?: ComplaintRepository;
   [MOCK_OUTBOX]?: MockComplaintNotifier;
+  [MOCK_SUBMISSIONS]?: Submissions;
 };
 
-function medusaNotReady(what: string): never {
-  throw new Error(
-    `DATA_SOURCE=medusa is not implemented yet: the Medusa ${what} adapter arrives in F3. Use DATA_SOURCE=mock.`,
-  );
+/** Medusa numbers, stores and emails the sheets itself. */
+function mockOnly(what: string): never {
+  throw new Error(`The ${what} only exists with DATA_SOURCE=mock.`);
 }
 
 /** The Libro de Reclamaciones of the data source selected by `DATA_SOURCE`. */
+export function getComplaintBook(): ComplaintBook {
+  switch (readDataSource()) {
+    case "mock": {
+      const global = globalThis as MockComplaintsGlobal;
+      global[MOCK_SUBMISSIONS] ??= new Map();
+      return createComplaintBook({
+        submissions: global[MOCK_SUBMISSIONS],
+        complaints: getComplaintRepository(),
+        notifier: getComplaintNotifier(),
+        ubigeo: getUbigeoDirectory(),
+        provider: business,
+      });
+    }
+    case "medusa":
+      return createMedusaComplaintBook({
+        client: createMedusaClient(readMedusaConfig()),
+        ubigeo: getUbigeoDirectory(),
+        clientHeaders: requestIdentityHeaders,
+      });
+  }
+}
+
+/** Where the mock keeps its sheets. */
 export function getComplaintRepository(): ComplaintRepository {
   switch (readDataSource()) {
     case "mock": {
@@ -40,7 +77,7 @@ export function getComplaintRepository(): ComplaintRepository {
       return global[MOCK_BOOK];
     }
     case "medusa":
-      return medusaNotReady("complaint");
+      return mockOnly("complaint repository");
   }
 }
 
@@ -56,7 +93,7 @@ export function getComplaintNotifier(): ComplaintNotifier {
     case "mock":
       return mockNotifier();
     case "medusa":
-      return medusaNotReady("complaint email");
+      return mockOnly("complaint outbox");
   }
 }
 
