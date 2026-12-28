@@ -1,9 +1,10 @@
 // The shipping rates as customers read them on /envios-y-devoluciones: the
-// same rates the checkout charges (`SHIPPING_RATES`), so the page never
+// same rates the checkout charges (`getShippingRates()`), so the page never
 // drifts from the price at "Pagar".
 import {
   SHIPPING_RATES,
   SHIPPING_ZONES,
+  type ShippingRates,
   type ShippingZone,
 } from "@/modules/checkout/domain/shipping";
 import { formatPEN } from "@/shared/lib/money";
@@ -24,10 +25,12 @@ export type ShippingRateRow = {
   time: string;
 };
 
-/** One row per shipping zone, in zone order. DRAFT rates. */
-export function shippingRateRows(): ShippingRateRow[] {
+/** One row per shipping zone, in zone order. */
+export function shippingRateRows(
+  rates: ShippingRates = SHIPPING_RATES,
+): ShippingRateRow[] {
   return SHIPPING_ZONES.map((zone) => {
-    const { cost, transitDays } = SHIPPING_RATES[zone];
+    const { cost, transitDays } = rates[zone];
     return {
       zone,
       name: SHIPPING_ZONE_NAMES[zone],

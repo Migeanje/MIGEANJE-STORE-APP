@@ -90,7 +90,8 @@ export function ContactForm({
     >
       <ErrorSummary
         ref={summaryRef}
-        title={ERROR_SUMMARY_TITLE}
+        title={state.formError?.title ?? ERROR_SUMMARY_TITLE}
+        message={state.formError?.message}
         headingLevel={3}
         items={summaryItems}
       />

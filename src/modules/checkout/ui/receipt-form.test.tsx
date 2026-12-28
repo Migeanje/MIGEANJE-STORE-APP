@@ -2,6 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { expectNoAxeViolations } from "@/test/a11y";
+import { STEP_FAILURE } from "./checkout-copy";
 import {
   type FormState,
   initialFormState,
@@ -101,5 +102,26 @@ describe("ReceiptForm", () => {
 
     const enabled = renderForm({ facturaEnabled: true });
     await expectNoAxeViolations(enabled.container);
+  });
+});
+
+describe("ReceiptForm when the step could not be saved", () => {
+  it("says so in the summary", () => {
+    render(
+      <ReceiptForm
+        action={vi.fn()}
+        initialState={{
+          ...initialFormState(receiptFormDefaults(null)),
+          formError: STEP_FAILURE,
+          attempt: 1,
+        }}
+        facturaEnabled={false}
+        boletaFor={BOLETA_FOR}
+      />,
+    );
+
+    expect(
+      screen.getByRole("region", { name: STEP_FAILURE.title }),
+    ).toHaveTextContent(STEP_FAILURE.message);
   });
 });

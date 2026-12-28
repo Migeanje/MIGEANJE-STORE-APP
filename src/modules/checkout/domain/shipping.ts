@@ -15,11 +15,14 @@ export const LIMA_METRO_PROVINCIA = "1501";
 /** The Callao departamento (Provincia Constitucional del Callao). */
 export const CALLAO_DEPARTAMENTO = "07";
 
-/** Cost in céntimos and transit time in business days, per zone. DRAFT. */
-export const SHIPPING_RATES: Record<
+/** Cost in céntimos and transit time in business days, per zone. */
+export type ShippingRates = Record<
   ShippingZone,
   { cost: number; transitDays: DayRange }
-> = {
+>;
+
+/** The mock's rates, DRAFT. With Medusa they come from the API. */
+export const SHIPPING_RATES: ShippingRates = {
   // S/ 10.00, 24–48 h.
   lima_metro: { cost: 1000, transitDays: { min: 1, max: 2 } },
   // S/ 12.00, 24–48 h.
@@ -54,9 +57,10 @@ export function shippingZone(ubigeo: {
 export function quoteShipping(
   ubigeo: { departamento: string; provincia: string },
   leadTimeDays: DayRange | null,
+  rates: ShippingRates = SHIPPING_RATES,
 ): ShippingQuote {
   const zone = shippingZone(ubigeo);
-  const { cost, transitDays } = SHIPPING_RATES[zone];
+  const { cost, transitDays } = rates[zone];
   return {
     zone,
     cost,

@@ -28,3 +28,19 @@ describe("shippingRateRows", () => {
     ]);
   });
 });
+
+describe("shippingRateRows with the store's rates", () => {
+  it("shows them", () => {
+    const rows = shippingRateRows({
+      lima_metro: { cost: 1500, transitDays: { min: 2, max: 3 } },
+      callao: { cost: 1600, transitDays: { min: 2, max: 3 } },
+      rest_of_peru: { cost: 1700, transitDays: { min: 4, max: 6 } },
+    });
+
+    expect(rows.map(({ price }) => price)).toEqual([
+      "S/\u00A015.00",
+      "S/\u00A016.00",
+      "S/\u00A017.00",
+    ]);
+  });
+});

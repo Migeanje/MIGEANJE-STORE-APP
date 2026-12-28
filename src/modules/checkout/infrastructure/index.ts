@@ -5,10 +5,16 @@ import type {
   CheckoutDraftRepository,
   UbigeoDirectory,
 } from "@/modules/checkout/application/ports";
+import {
+  SHIPPING_RATES,
+  type ShippingRates,
+} from "@/modules/checkout/domain/shipping";
 import { readDataSource } from "@/shared/lib/data-source";
 import { createMedusaClient } from "@/shared/lib/medusa/client";
 import { readMedusaConfig } from "@/shared/lib/medusa/config";
+import { createMedusaCheckoutDraftRepository } from "./checkout-draft.medusa";
 import { createInMemoryCheckoutDraftRepository } from "./in-memory-checkout-draft-repository";
+import { readMedusaShippingRates } from "./shipping-rates.medusa";
 import { createMedusaUbigeoDirectory } from "./ubigeo.medusa";
 import { createMockUbigeoDirectory } from "./ubigeo.mock";
 
@@ -20,10 +26,8 @@ type MockDraftsGlobal = typeof globalThis & {
   [MOCK_DRAFTS]?: CheckoutDraftRepository;
 };
 
-function medusaNotReady(what: string): never {
-  throw new Error(
-    `DATA_SOURCE=medusa is not implemented yet: the Medusa ${what} adapter arrives in F3. Use DATA_SOURCE=mock.`,
-  );
+function medusaClient() {
+  return createMedusaClient(readMedusaConfig());
 }
 
 /** Checkout drafts of the data source selected by `DATA_SOURCE`. */
@@ -35,7 +39,7 @@ export function getCheckoutDraftRepository(): CheckoutDraftRepository {
       return global[MOCK_DRAFTS];
     }
     case "medusa":
-      return medusaNotReady("checkout draft");
+      return createMedusaCheckoutDraftRepository(medusaClient());
   }
 }
 
@@ -45,8 +49,16 @@ export function getUbigeoDirectory(): UbigeoDirectory {
     case "mock":
       return createMockUbigeoDirectory();
     case "medusa":
-      return createMedusaUbigeoDirectory(
-        createMedusaClient(readMedusaConfig()),
-      );
+      return createMedusaUbigeoDirectory(medusaClient());
+  }
+}
+
+/** What shipping costs per zone, in the selected data source. */
+export async function getShippingRates(): Promise<ShippingRates> {
+  switch (readDataSource()) {
+    case "mock":
+      return SHIPPING_RATES;
+    case "medusa":
+      return readMedusaShippingRates(medusaClient());
   }
 }

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import type { ShippingRates } from "@/modules/checkout/domain/shipping";
+import { getShippingRates } from "@/modules/checkout/infrastructure";
 import { shippingRateRows } from "@/modules/checkout/ui/shipping-policy";
 import { Heading } from "@/shared/ui/atoms/heading";
 import { Text } from "@/shared/ui/atoms/text";
@@ -27,7 +29,7 @@ export async function generateMetadata(): Promise<Metadata> {
 // (requiring sealed products with all packaging is disproportionate). The
 // return window, refund timing and failed delivery rules are store
 // proposals. Rates come from the checkout (`shippingRateRows`).
-function sections(): LegalSection[] {
+function sections(rates: ShippingRates): LegalSection[] {
   return [
     {
       id: "costos-y-plazos",
@@ -48,7 +50,7 @@ function sections(): LegalSection[] {
               </tr>
             </thead>
             <tbody>
-              {shippingRateRows().map((row) => (
+              {shippingRateRows(rates).map((row) => (
                 <tr key={row.zone}>
                   <th scope="row">{row.name}</th>
                   <td className="font-mono whitespace-nowrap">{row.price}</td>
@@ -212,14 +214,15 @@ function sections(): LegalSection[] {
 }
 
 /** /envios-y-devoluciones: shipping, delivery, returns and refunds. DRAFT. */
-export default function ShippingAndReturnsPage() {
+export default async function ShippingAndReturnsPage() {
+  const rates = await getShippingRates();
   return (
     <LegalPage
       title="Envíos y devoluciones"
       intro="Cuánto cuesta el envío, cuándo llega tu pedido y qué hacer si quieres cambiar o devolver un producto."
       updatedAt={LEGAL_UPDATED_AT}
       draftNote={LEGAL_DRAFT_NOTE}
-      sections={sections()}
+      sections={sections(rates)}
       related={relatedLinks("warranty", "tracking", "complaints", "terms")}
     />
   );

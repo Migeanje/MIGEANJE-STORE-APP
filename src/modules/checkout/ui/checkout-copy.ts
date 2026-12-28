@@ -7,6 +7,12 @@ import type {
   ShippingZone,
 } from "@/modules/checkout/domain/shipping";
 
+/** The store could not save a step (it never says why). */
+export const STEP_FAILURE = {
+  title: "No pudimos guardar tus datos",
+  message: "Tuvimos un problema. Inténtalo de nuevo en unos minutos.",
+} as const;
+
 export const CHECKOUT_TITLE = "Finalizar compra";
 
 export const STEP_LABELS: Record<CheckoutStep, string> = {

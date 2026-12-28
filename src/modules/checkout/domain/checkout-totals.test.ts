@@ -43,3 +43,19 @@ describe("checkoutTotals", () => {
     expect(totals.total).toBe(18990 + 24890 + 2000);
   });
 });
+
+describe("checkoutTotals with the store's rates", () => {
+  it("prices the shipping with them", () => {
+    const totals = checkoutTotals([aLine()], LIMA, {
+      lima_metro: { cost: 1500, transitDays: { min: 2, max: 3 } },
+      callao: { cost: 1600, transitDays: { min: 2, max: 3 } },
+      rest_of_peru: { cost: 1700, transitDays: { min: 4, max: 6 } },
+    });
+
+    expect(totals.shipping).toMatchObject({
+      cost: 1500,
+      transitDays: { min: 2, max: 3 },
+    });
+    expect(totals.total).toBe(18990 + 1500);
+  });
+});

@@ -1,7 +1,12 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CART_ID } from "@/modules/cart/testing/cart-builders";
-import { getCheckoutDraftRepository, getUbigeoDirectory } from "./index";
+import { SHIPPING_RATES } from "@/modules/checkout/domain/shipping";
+import {
+  getCheckoutDraftRepository,
+  getShippingRates,
+  getUbigeoDirectory,
+} from "./index";
 
 vi.mock("server-only", () => ({}));
 
@@ -29,14 +34,21 @@ describe("checkout composition root", () => {
     expect(await getUbigeoDirectory().tree()).toHaveLength(25);
   });
 
-  it("throws a clear error for DATA_SOURCE=medusa until F3", () => {
+  it("builds the Medusa adapters for DATA_SOURCE=medusa, without calling it", () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch");
     vi.stubEnv("DATA_SOURCE", "medusa");
-    expect(() => getCheckoutDraftRepository()).toThrow(
-      "DATA_SOURCE=medusa is not implemented yet",
-    );
     vi.stubEnv("MEDUSA_BACKEND_URL", "http://medusa.test");
     vi.stubEnv("MEDUSA_PUBLISHABLE_KEY", "pk_test");
+
+    expect(getCheckoutDraftRepository()).toHaveProperty("save");
     expect(getUbigeoDirectory()).toHaveProperty("tree");
+    expect(fetchMock).not.toHaveBeenCalled();
+    fetchMock.mockRestore();
+  });
+
+  it("serves the mock shipping rates", async () => {
+    vi.stubEnv("DATA_SOURCE", "mock");
+    expect(await getShippingRates()).toEqual(SHIPPING_RATES);
   });
 
   it("throws for an unknown DATA_SOURCE", () => {

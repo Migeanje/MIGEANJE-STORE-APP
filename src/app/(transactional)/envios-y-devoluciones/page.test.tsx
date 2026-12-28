@@ -1,7 +1,9 @@
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { describeTrustPage } from "../_legal/trust-page-checks";
 import ShippingPage, { generateMetadata } from "./page";
+
+vi.mock("server-only", () => ({}));
 
 describeTrustPage({
   path: "/envios-y-devoluciones",
@@ -12,8 +14,8 @@ describeTrustPage({
 });
 
 describe("/envios-y-devoluciones", () => {
-  it("lists the rates the checkout charges", () => {
-    render(<ShippingPage />);
+  it("lists the rates the checkout charges", async () => {
+    render(await ShippingPage());
     const rows = within(
       screen.getByRole("table", { name: /Costo y tiempo del courier/ }),
     ).getAllByRole("row");
@@ -24,8 +26,8 @@ describe("/envios-y-devoluciones", () => {
     ]);
   });
 
-  it("separates what the law requires from the store's own return policy", () => {
-    render(<ShippingPage />);
+  it("separates what the law requires from the store's own return policy", async () => {
+    render(await ShippingPage());
     const returns = screen.getByRole("region", {
       name: "Cambios y devoluciones",
     });

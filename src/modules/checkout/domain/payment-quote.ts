@@ -1,5 +1,6 @@
 import type { CartLine, OfferAvailability } from "@/modules/cart/domain/cart";
 import { checkoutTotals } from "./checkout-totals";
+import type { ShippingRates } from "./shipping";
 
 /**
  * What the payment page asks the customer to pay: the total in céntimos and a
@@ -42,8 +43,9 @@ function fnv1a(text: string): string {
 export function paymentQuote(
   lines: readonly CartLine[],
   ubigeo: { departamento: string; provincia: string } | null,
+  rates?: ShippingRates,
 ): PaymentQuote | null {
-  const { shipping, total } = checkoutTotals(lines, ubigeo);
+  const { shipping, total } = checkoutTotals(lines, ubigeo, rates);
   if (!shipping || total === null) return null;
 
   const lineKeys = lines
