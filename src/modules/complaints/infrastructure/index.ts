@@ -3,7 +3,10 @@
 // data.
 import "server-only";
 import { getUbigeoDirectory } from "@/modules/checkout/infrastructure";
-import { createComplaintBook } from "@/modules/complaints/application/complaint-book";
+import {
+  createComplaintBook,
+  type Submissions,
+} from "@/modules/complaints/application/complaint-book";
 import type {
   ComplaintBook,
   ComplaintNotifier,
@@ -28,9 +31,13 @@ import {
 // complaint-copy.ts).
 const MOCK_BOOK = Symbol.for("migeanje-store.complaints.mock-repository");
 const MOCK_OUTBOX = Symbol.for("migeanje-store.complaints.mock-notifier");
+const MOCK_SUBMISSIONS = Symbol.for(
+  "migeanje-store.complaints.mock-submissions",
+);
 type MockComplaintsGlobal = typeof globalThis & {
   [MOCK_BOOK]?: ComplaintRepository;
   [MOCK_OUTBOX]?: MockComplaintNotifier;
+  [MOCK_SUBMISSIONS]?: Submissions;
 };
 
 /** Medusa numbers, stores and emails the sheets itself. */
@@ -41,13 +48,17 @@ function mockOnly(what: string): never {
 /** The Libro de Reclamaciones of the data source selected by `DATA_SOURCE`. */
 export function getComplaintBook(): ComplaintBook {
   switch (readDataSource()) {
-    case "mock":
+    case "mock": {
+      const global = globalThis as MockComplaintsGlobal;
+      global[MOCK_SUBMISSIONS] ??= new Map();
       return createComplaintBook({
+        submissions: global[MOCK_SUBMISSIONS],
         complaints: getComplaintRepository(),
         notifier: getComplaintNotifier(),
         ubigeo: getUbigeoDirectory(),
         provider: business,
       });
+    }
     case "medusa":
       return createMedusaComplaintBook({
         client: createMedusaClient(readMedusaConfig()),

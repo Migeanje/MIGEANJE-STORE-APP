@@ -61,6 +61,7 @@ vi.mock("@/modules/complaints/infrastructure", async () => {
     getComplaintBook: () =>
       repository.medusa ??
       createComplaintBook({
+        submissions: new Map(),
         complaints: getComplaintRepository(),
         notifier,
         ubigeo: getUbigeoDirectory(),
