@@ -212,8 +212,12 @@ export function createMedusaCartRepository(
           await client.delete(`${path}/${item.id}`, { schema: deletedSchema });
         }
         for (const item of items) {
-          const quantity = wanted.get(item.variant_sku)?.quantity;
-          if (quantity === undefined || quantity === item.quantity) continue;
+          const line = wanted.get(item.variant_sku);
+          if (!line) continue;
+          const { quantity, unitPrice } = line;
+          // Setting the units again makes Medusa read the price again.
+          const repriced = fromMajorUnits(item.unit_price) !== unitPrice;
+          if (quantity === item.quantity && !repriced) continue;
           await client.post(`${path}/${item.id}`, {
             schema: changedSchema,
             body: { quantity },

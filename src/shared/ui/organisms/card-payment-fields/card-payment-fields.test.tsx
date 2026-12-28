@@ -105,3 +105,22 @@ describe("CardPaymentFields", () => {
     await expectNoAxeViolations(container);
   });
 });
+
+describe("CardPaymentFields with its own test cards", () => {
+  it("lists each card with its result", async () => {
+    const { container } = render(
+      <CardPaymentFields
+        idPrefix="pago"
+        termsHref="/terminos"
+        testCards={[
+          { number: "4000 0000 0000 0119", result: "respuesta incierta" },
+        ]}
+      />,
+    );
+
+    expect(
+      screen.getByRole("note", { name: "Modo demostración" }),
+    ).toHaveTextContent("4000 0000 0000 0119: respuesta incierta");
+    await expectNoAxeViolations(container);
+  });
+});

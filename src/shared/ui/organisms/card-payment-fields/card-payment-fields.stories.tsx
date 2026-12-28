@@ -43,3 +43,13 @@ export const LivePayments: Story = {
   name: "Without the demo banner",
   args: { demo: false },
 };
+
+export const OwnTestCards: Story = {
+  name: "With its own test cards",
+  args: {
+    testCards: [
+      { number: "4111 1111 1111 1111", result: "pago aprobado" },
+      { number: "4000 0000 0000 0119", result: "respuesta incierta" },
+    ],
+  },
+};

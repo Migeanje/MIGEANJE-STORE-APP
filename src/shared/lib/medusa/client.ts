@@ -19,6 +19,8 @@ type GetOptions<Schema extends z.ZodType> = {
 type ChangeOptions<Schema extends z.ZodType> = {
   schema: Schema;
   headers?: Readonly<Record<string, string>>;
+  /** 10 seconds by default. */
+  timeoutMs?: number;
   /** Sees a successful answer before its body is read (e.g. for cookies). */
   onResponse?: (response: Response) => void;
 };
@@ -115,7 +117,10 @@ export function createMedusaClient(
     url: URL,
     schema: Schema,
     { headers, ...init }: RequestInit,
-    onResponse?: (response: Response) => void,
+    {
+      onResponse,
+      timeoutMs = TIMEOUT_MS,
+    }: Pick<ChangeOptions<Schema>, "onResponse" | "timeoutMs"> = {},
   ): Promise<z.infer<Schema>> {
     let response: Response;
     try {
@@ -126,7 +131,7 @@ export function createMedusaClient(
           "x-publishable-api-key": config.publishableKey,
           ...headers,
         },
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        signal: AbortSignal.timeout(timeoutMs),
       });
     } catch (error) {
       throw new MedusaUnavailableError(route, error);
@@ -153,7 +158,7 @@ export function createMedusaClient(
           ? { headers, cache: "no-store" }
           : { headers, next: { revalidate: revalidateSeconds } },
       ),
-    post: (path, { schema, body, headers, onResponse }) =>
+    post: (path, { schema, body, headers, ...rest }) =>
       send(
         `POST ${path}`,
         buildUrl(config.backendUrl, path),
@@ -164,15 +169,15 @@ export function createMedusaClient(
           headers: { "content-type": "application/json", ...headers },
           cache: "no-store",
         },
-        onResponse,
+        rest,
       ),
-    delete: (path, { schema, headers, onResponse }) =>
+    delete: (path, { schema, headers, ...rest }) =>
       send(
         `DELETE ${path}`,
         buildUrl(config.backendUrl, path),
         schema,
         { method: "DELETE", headers, cache: "no-store" },
-        onResponse,
+        rest,
       ),
   };
 }

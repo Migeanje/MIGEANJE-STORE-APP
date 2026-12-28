@@ -82,6 +82,13 @@ export const PAYMENT_QUOTE_FIELDS = {
   fingerprint: "quoteFingerprint",
 } as const;
 
+/** A failure of the whole step, shown in the error summary. */
+export type FormError = {
+  title: string;
+  message: string;
+  details?: string[];
+};
+
 /**
  * What a step form answers (`useActionState`). `values` is sent back so a
  * page rendered without JavaScript keeps what was typed (never card data);
@@ -91,7 +98,7 @@ export const PAYMENT_QUOTE_FIELDS = {
 export type FormState<F extends string> = {
   values: Partial<Record<F, string>>;
   errors: Partial<Record<F, string>>;
-  formError: { title: string; message: string; details?: string[] } | null;
+  formError: FormError | null;
   attempt: number;
 };
 

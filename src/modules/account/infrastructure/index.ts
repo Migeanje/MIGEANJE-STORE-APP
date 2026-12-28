@@ -2,7 +2,6 @@
 // a Client Component into a build error: accounts hold personal data and
 // password hashes.
 import "server-only";
-import { headers } from "next/headers";
 import { createLocalAccountAuth } from "@/modules/account/application/local-account-auth";
 import type {
   AccountAuth,
@@ -11,15 +10,14 @@ import type {
   PasswordHasher,
   SessionStore,
 } from "@/modules/account/application/ports";
-import { network } from "@/shared/config/network";
 import {
   type AttemptLimiter,
   createAttemptLimiter,
 } from "@/shared/lib/attempt-limiter";
 import { readDataSource } from "@/shared/lib/data-source";
 import { createMedusaClient } from "@/shared/lib/medusa/client";
-import { clientIdentityHeaders } from "@/shared/lib/medusa/client-identity";
 import { readMedusaConfig } from "@/shared/lib/medusa/config";
+import { requestIdentityHeaders } from "@/shared/lib/medusa/request-identity";
 import {
   DEMO_ACCOUNT,
   DEMO_ACCOUNT_PASSWORD,
@@ -79,13 +77,7 @@ export function getAccountAuth(): AccountAuth {
       return createMedusaAccountAuth({
         client: medusaClient(),
         attempts: getLoginAttempts(),
-        clientHeaders: async () =>
-          clientIdentityHeaders({
-            forwardedFor: (await headers()).get("x-forwarded-for"),
-            trustedProxyHops: network.trustedProxyHops,
-            secret: process.env.STOREFRONT_SERVER_SECRET,
-            production: process.env.NODE_ENV === "production",
-          }),
+        clientHeaders: requestIdentityHeaders,
       });
   }
 }

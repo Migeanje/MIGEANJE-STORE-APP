@@ -3,6 +3,7 @@
 // payment gateway will hold Culqi's secret key (F4).
 import "server-only";
 import type {
+  CheckoutPayments,
   OrderRepository,
   PaymentGateway,
 } from "@/modules/orders/application/ports";
@@ -12,6 +13,9 @@ import {
   createAttemptLimiter,
 } from "@/shared/lib/attempt-limiter";
 import { readDataSource } from "@/shared/lib/data-source";
+import { createMedusaClient } from "@/shared/lib/medusa/client";
+import { readMedusaConfig } from "@/shared/lib/medusa/config";
+import { requestIdentityHeaders } from "@/shared/lib/medusa/request-identity";
 import {
   DEMO_ORDER_EMAIL,
   DEMO_TRACKING_ORDERS,
@@ -23,6 +27,7 @@ import {
   type InMemoryReconciliationLog,
 } from "./in-memory-reconciliation-log";
 import { createMockPaymentGateway } from "./mock-payment-gateway";
+import { createMedusaCheckoutPayments } from "./payments.medusa";
 
 // DEV ONLY: with DATA_SOURCE=mock, orders live in this process's memory (on
 // globalThis, so dev hot reloads keep them). Lost on restart, not shared
@@ -131,4 +136,15 @@ export function getPaymentGateway(): PaymentGateway {
     case "medusa":
       return medusaNotReady("payment");
   }
+}
+
+/** Paying a cart kept in Medusa. The mock pays through `placeOrder`. */
+export function getCheckoutPayments(): CheckoutPayments {
+  if (readDataSource() !== "medusa") {
+    throw new Error("Paying with a card token needs DATA_SOURCE=medusa.");
+  }
+  return createMedusaCheckoutPayments({
+    client: createMedusaClient(readMedusaConfig()),
+    clientHeaders: requestIdentityHeaders,
+  });
 }

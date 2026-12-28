@@ -36,4 +36,10 @@ describe("PaymentPendingNotice", () => {
     );
     await expectNoAxeViolations(container);
   });
+
+  it("leaves the reference out when there is none", () => {
+    render(<PaymentPendingNotice />);
+
+    expect(screen.getByRole("region")).not.toHaveTextContent("referencia");
+  });
 });

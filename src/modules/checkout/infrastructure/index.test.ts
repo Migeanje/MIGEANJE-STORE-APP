@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CART_ID } from "@/modules/cart/testing/cart-builders";
 import { SHIPPING_RATES } from "@/modules/checkout/domain/shipping";
 import {
+  getCardTokenization,
   getCheckoutDraftRepository,
   getShippingRates,
   getUbigeoDirectory,
@@ -56,5 +57,36 @@ describe("checkout composition root", () => {
     expect(() => getCheckoutDraftRepository()).toThrow(
       'Unknown DATA_SOURCE "postgres"',
     );
+  });
+
+  describe("getCardTokenization", () => {
+    it("is off with mock data and simulated in development", () => {
+      vi.stubEnv("DATA_SOURCE", "mock");
+      expect(getCardTokenization()).toBeNull();
+
+      vi.stubEnv("DATA_SOURCE", "medusa");
+      vi.stubEnv("CULQI_PUBLIC_KEY", "");
+      expect(getCardTokenization()).toEqual({ provider: "simulated" });
+    });
+
+    it("never simulates in production", () => {
+      vi.stubEnv("DATA_SOURCE", "medusa");
+      vi.stubEnv("CULQI_PUBLIC_KEY", "");
+      vi.stubEnv("NODE_ENV", "production");
+      expect(() => getCardTokenization()).toThrow("required in production");
+    });
+
+    it("takes only a public key, and never prints another", () => {
+      vi.stubEnv("DATA_SOURCE", "medusa");
+      vi.stubEnv("CULQI_PUBLIC_KEY", "pk_test_x");
+      expect(getCardTokenization()).toEqual({
+        provider: "culqi",
+        publicKey: "pk_test_x",
+      });
+
+      vi.stubEnv("CULQI_PUBLIC_KEY", "sk_test_secret");
+      expect(() => getCardTokenization()).toThrow("must start with pk_");
+      expect(() => getCardTokenization()).not.toThrow("sk_test_secret");
+    });
   });
 });

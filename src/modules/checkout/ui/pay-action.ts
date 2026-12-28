@@ -18,8 +18,8 @@ export type PayAction = (
 
 /** A payment of this cart that was charged and is being confirmed by hand. */
 export type PendingPayment = {
-  /** What the customer was told to quote (the reserved order number). */
-  reference: string;
+  /** What the customer was told to quote; none with Medusa. */
+  reference?: string;
 };
 
 /**

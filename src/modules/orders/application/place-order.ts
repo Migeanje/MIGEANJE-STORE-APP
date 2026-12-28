@@ -145,7 +145,7 @@ function sameAvailability(a: OfferAvailability, b: OfferAvailability) {
  * Refreshes every line from the catalog (price, availability, limit). Lines
  * no longer sold are removed. Returns the refreshed cart and what changed.
  */
-async function repriceCart(
+export async function repriceCart(
   cart: Cart,
   products: ProductLookup,
 ): Promise<{ cart: Cart; changes: CartChange[] }> {

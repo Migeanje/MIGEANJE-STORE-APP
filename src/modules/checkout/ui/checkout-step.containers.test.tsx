@@ -21,6 +21,7 @@ import {
   redirectToPendingStep,
 } from "./checkout-step.containers";
 import type { PayAction, PendingPaymentLookup } from "./pay-action";
+import type { TokenPayAction } from "./token-payment";
 
 vi.mock("server-only", () => ({}));
 
@@ -30,7 +31,11 @@ const checkout = vi.hoisted(() => ({
 vi.mock("./checkout-data", () => ({
   loadCheckout: async () => checkout.value,
 }));
+const tokenization = vi.hoisted(() => ({
+  value: null as { provider: "simulated" } | null,
+}));
 vi.mock("@/modules/checkout/infrastructure", () => ({
+  getCardTokenization: () => tokenization.value,
   getUbigeoDirectory: () => fakeUbigeo(aUbigeoTree()),
 }));
 vi.mock("./actions", () => ({
@@ -53,8 +58,11 @@ function withDraft(draft: Partial<CheckoutDraft>) {
   };
 }
 
+const payWithToken = vi.fn<TokenPayAction>();
+
 beforeEach(() => {
   checkout.value = null;
+  tokenization.value = null;
 });
 
 describe("ContactStepContainer", () => {
@@ -136,14 +144,22 @@ describe("PaymentStepContainer", () => {
   it("asks for the receipt first", async () => {
     withDraft({ contact: aContact() });
     await expect(
-      PaymentStepContainer({ pay, pendingPayment: noPendingPayment }),
+      PaymentStepContainer({
+        pay,
+        payWithToken,
+        pendingPayment: noPendingPayment,
+      }),
     ).rejects.toThrow("NEXT_REDIRECT:/checkout/comprobante");
   });
 
   it("shows the card form with the total to pay", async () => {
     withDraft({ contact: aContact(), receipt: BOLETA });
     const { container } = render(
-      await PaymentStepContainer({ pay, pendingPayment: noPendingPayment }),
+      await PaymentStepContainer({
+        pay,
+        payWithToken,
+        pendingPayment: noPendingPayment,
+      }),
     );
 
     // 2 × 189.90 + 248.90 + 10.00 shipping to Lima.
@@ -165,6 +181,25 @@ describe("PaymentStepContainer", () => {
     expect(form.get("quoteFingerprint")).toBe(quote?.fingerprint);
   });
 
+  it("pays with a token when the data source does", async () => {
+    tokenization.value = { provider: "simulated" };
+    withDraft({ contact: aContact(), receipt: BOLETA });
+
+    const { container } = render(
+      await PaymentStepContainer({
+        pay,
+        payWithToken,
+        pendingPayment: async () => null,
+      }),
+    );
+
+    expect(
+      screen.getByRole("button", { name: `Pagar S/${NBSP}638.70` }),
+    ).toBeInTheDocument();
+    expect(container.querySelector("form")).toHaveAttribute("method", "post");
+    expect(screen.getByRole("note")).toHaveTextContent("respuesta incierta");
+  });
+
   it("shows a notice and no way to pay when the cart's payment awaits confirmation", async () => {
     withDraft({ contact: aContact(), receipt: BOLETA });
     const pendingPayment = vi.fn<PendingPaymentLookup>(async () => ({
@@ -172,7 +207,7 @@ describe("PaymentStepContainer", () => {
     }));
 
     const { container } = render(
-      await PaymentStepContainer({ pay, pendingPayment }),
+      await PaymentStepContainer({ pay, payWithToken, pendingPayment }),
     );
 
     expect(pendingPayment).toHaveBeenCalledWith(CART_ID);
