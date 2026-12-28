@@ -78,3 +78,21 @@ describe("summarizeCart", () => {
     expect(summarizeCart(lines).leadTimeDays).toEqual({ min: 15, max: 25 });
   });
 });
+
+describe("summarizeCart with a sold-out line", () => {
+  it("counts it, and it does not change how the order ships", () => {
+    const soldOut = aLine({
+      sku: "SOLD-OUT",
+      availability: { status: "unavailable" },
+    });
+
+    expect(summarizeCart([soldOut])).toMatchObject({
+      itemCount: 1,
+      subtotal: 18990,
+      shippingNote: null,
+    });
+    expect(
+      summarizeCart([soldOut, aLine({}, aBackorderOffer())]).shippingNote,
+    ).toBe("ships_on_arrival");
+  });
+});

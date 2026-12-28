@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CartRejectedError } from "@/modules/cart/application/ports";
 import { getCartRepository } from "@/modules/cart/infrastructure";
 import { CART_COOKIE } from "@/modules/cart/infrastructure/cart-cookie";
 import {
@@ -297,4 +298,32 @@ describe("when the cart cannot be reached", () => {
     ).toMatchObject({ ok: false });
     expect(log).toHaveBeenCalledTimes(3);
   });
+});
+
+describe("when the store refuses the quantity at the last moment", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    jar.clear();
+  });
+
+  it.each([
+    [
+      "quantity_limit",
+      "Ya no nos quedan tantas unidades de este producto. Elige una cantidad menor.",
+    ],
+    ["unavailable", "Ese producto se agotó hace un momento."],
+  ] as const)(
+    "explains %s and shows the real cart",
+    async (reason, message) => {
+      vi.spyOn(getCartRepository(), "save").mockRejectedValue(
+        new CartRejectedError(reason),
+      );
+      refresh.mockClear();
+
+      expect(
+        await addToCartAction(null, form({ sku: "ANK-A2688", cantidad: "1" })),
+      ).toEqual({ ok: false, message });
+      expect(refresh).toHaveBeenCalled();
+    },
+  );
 });

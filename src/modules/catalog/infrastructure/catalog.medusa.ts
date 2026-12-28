@@ -1,6 +1,5 @@
 import * as z from "zod";
 import type { CatalogRepository } from "@/modules/catalog/application/catalog-repository";
-import type { Availability } from "@/modules/catalog/domain/availability";
 import { type Catalog, parseCatalog } from "@/modules/catalog/domain/catalog";
 import {
   type Category,
@@ -10,6 +9,8 @@ import {
 } from "@/modules/catalog/domain/category";
 import type { Product } from "@/modules/catalog/domain/product";
 import type { MedusaClient } from "@/shared/lib/medusa/client";
+import { penRegionId } from "@/shared/lib/medusa/region";
+import { readVariantAvailability } from "@/shared/lib/medusa/variant-availability";
 import { createInMemoryCatalogRepository } from "./in-memory-catalog-repository";
 import {
   type MedusaProduct,
@@ -28,9 +29,6 @@ const BATCH_SIZE = 100;
 
 const countSchema = z.object({ count: z.number() });
 
-const regionsSchema = z.object({
-  regions: z.array(z.object({ id: z.string(), currency_code: z.string() })),
-});
 const categoriesSchema = countSchema.extend({
   product_categories: z.array(
     z.object({ id: z.string(), handle: z.string(), name: z.string() }),
@@ -85,33 +83,6 @@ const expertReviewsSchema = z.object({
     }),
   ),
 });
-const leadTimeSchema = z.object({ min: z.number(), max: z.number() });
-const variantAvailabilitySchema = z.object({
-  variant_availability: z.array(
-    z.intersection(
-      z.object({ variant_id: z.string() }),
-      z.discriminatedUnion("status", [
-        z.object({ status: z.literal("in_stock") }),
-        z.object({
-          status: z.literal("backorder"),
-          lead_time_days: leadTimeSchema,
-        }),
-        z.object({ status: z.literal("unavailable") }),
-      ]),
-    ),
-  ),
-});
-
-type AvailabilityRow = z.infer<
-  typeof variantAvailabilitySchema
->["variant_availability"][number];
-
-function toAvailability(row: AvailabilityRow): Availability {
-  return row.status === "backorder"
-    ? { status: "backorder", leadTimeDays: row.lead_time_days }
-    : { status: row.status };
-}
-
 /** One bad record in the admin must not close the store: skip it and log it. */
 function reportSkipped(error: unknown): void {
   console.error(
@@ -148,16 +119,6 @@ function catalogReader(client: MedusaClient) {
       batches.push(ids.slice(start, start + BATCH_SIZE));
     }
     return (await Promise.all(batches.map(read))).flat();
-  }
-
-  async function penRegionId(): Promise<string> {
-    const { regions } = await get("/store/regions", {
-      schema: regionsSchema,
-      query: { limit: PAGE_SIZE },
-    });
-    const region = regions.find(({ currency_code }) => currency_code === "pen");
-    if (!region) throw new Error("Medusa has no region with currency pen.");
-    return region.id;
   }
 
   async function categories(): Promise<Category[]> {
@@ -213,7 +174,7 @@ function catalogReader(client: MedusaClient) {
   }
 
   async function products(): Promise<MedusaProduct[]> {
-    const region_id = await penRegionId();
+    const region_id = await penRegionId(client);
     return all(async (page) => {
       const answer = await get("/store/products", {
         schema: productsSchema,
@@ -257,15 +218,10 @@ function catalogReader(client: MedusaClient) {
             })
           ).expert_reviews,
       ),
-      batched(
-        variantIds,
-        async (variant_id) =>
-          (
-            await get("/store/variant-availability", {
-              schema: variantAvailabilitySchema,
-              query: { variant_id },
-            })
-          ).variant_availability,
+      batched(variantIds, (ids) =>
+        readVariantAvailability(client, ids, {
+          revalidateSeconds: REVALIDATE_SECONDS,
+        }),
       ),
     ]);
     return {
@@ -287,7 +243,7 @@ function catalogReader(client: MedusaClient) {
         ]),
       ),
       availability: new Map(
-        availability.map((row) => [row.variant_id, toAvailability(row)]),
+        availability.map((row) => [row.variantId, row.availability]),
       ),
     };
   }

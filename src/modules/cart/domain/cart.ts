@@ -23,7 +23,11 @@ export const skuSchema = z
   .string()
   .regex(/^[A-Z0-9]+(?:-[A-Z0-9]+)*$/, "Expected an uppercase SKU");
 
-export const cartIdSchema = z.uuid();
+/** A UUID (mock) or a Medusa cart id. It goes into request paths: keep it strict. */
+export const cartIdSchema = z.union([
+  z.uuid(),
+  z.string().regex(/^cart_[0-9A-Za-z]{1,64}$/, "Expected a cart id"),
+]);
 
 /** Business days until a backorder arrives, e.g. { min: 15, max: 20 }. */
 export const leadTimeDaysSchema = z
@@ -33,13 +37,19 @@ export const leadTimeDaysSchema = z
     path: ["max"],
   });
 
-/** What a line can be: only products you can buy get into the cart. */
+/** What can be bought: only these products get into the cart. */
 export const lineAvailabilitySchema = z.discriminatedUnion("status", [
   z.strictObject({ status: z.literal("in_stock") }),
   z.strictObject({
     status: z.literal("backorder"),
     leadTimeDays: leadTimeDaysSchema,
   }),
+]);
+
+/** What a line can be: a product may sell out after it was added. */
+export const cartLineAvailabilitySchema = z.union([
+  lineAvailabilitySchema,
+  z.strictObject({ status: z.literal("unavailable") }),
 ]);
 
 /** Display snapshot of the product behind a line. */
@@ -68,7 +78,7 @@ export const cartLineSchema = z
     maxQuantity: z.int().min(1),
     /** Price of one unit in céntimos when the line was last refreshed. */
     unitPrice: moneySchema,
-    availability: lineAvailabilitySchema,
+    availability: cartLineAvailabilitySchema,
     product: cartLineProductSchema,
   })
   .refine((line) => line.quantity <= line.maxQuantity, {
@@ -76,7 +86,9 @@ export const cartLineSchema = z
     path: ["quantity"],
   })
   .refine(
-    (line) => line.maxQuantity <= MAX_LINE_QUANTITY[line.availability.status],
+    ({ maxQuantity, availability }) =>
+      availability.status === "unavailable" ||
+      maxQuantity <= MAX_LINE_QUANTITY[availability.status],
     {
       message: "maxQuantity must not be above the limit for its availability",
       path: ["maxQuantity"],
@@ -101,7 +113,7 @@ export type CartLine = z.infer<typeof cartLineSchema>;
 export type Cart = z.infer<typeof cartSchema>;
 
 /** Availability as the catalog reports it, including products we cannot sell. */
-export type OfferAvailability = LineAvailability | { status: "unavailable" };
+export type OfferAvailability = z.infer<typeof cartLineAvailabilitySchema>;
 
 /** What the catalog says about a SKU right now (see the ProductLookup port). */
 export type CartOffer = {
@@ -154,7 +166,7 @@ export function quantityLimit(
     : { max: rule, reason };
 }
 
-/** A new cart without lines. Throws when the id is not a UUID. */
+/** A new cart without lines. Throws when the id is not a cart id. */
 export function emptyCart(id: string): Cart {
   return { id: cartIdSchema.parse(id), lines: [] };
 }

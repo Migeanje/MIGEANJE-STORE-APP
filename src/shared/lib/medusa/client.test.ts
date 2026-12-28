@@ -112,4 +112,37 @@ describe("createMedusaClient", () => {
       /Unexpected answer from Medusa GET \/store\/a[\s\S]*count/,
     );
   });
+
+  it("posts JSON and deletes, never cached", async () => {
+    const { client, fetchMock } = setup(async () =>
+      Response.json({ count: 1 }),
+    );
+
+    await client.post("/store/carts", { schema, body: { region_id: "reg" } });
+    await client.delete("/store/carts/cart_1/line-items/li_1", { schema });
+
+    const [post, remove] = fetchMock.mock.calls.map(([, init]) => init);
+    expect(post).toMatchObject({
+      method: "POST",
+      body: '{"region_id":"reg"}',
+      cache: "no-store",
+    });
+    expect(new Headers(post?.headers).get("content-type")).toBe(
+      "application/json",
+    );
+    expect(remove).toMatchObject({ method: "DELETE", cache: "no-store" });
+    expect(remove).not.toHaveProperty("body");
+  });
+
+  it("names the method of a failed request", async () => {
+    const { client } = setup(async () =>
+      Response.json({ code: "insufficient_inventory" }, { status: 400 }),
+    );
+
+    await expect(
+      client.post("/store/carts", { schema, body: {} }),
+    ).rejects.toThrow(
+      "POST /store/carts answered 400 (insufficient_inventory)",
+    );
+  });
 });

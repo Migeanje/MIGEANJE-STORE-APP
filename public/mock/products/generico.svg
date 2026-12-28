@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640" width="640" height="640" role="img">
+  <title>Producto (imagen referencial)</title>
+  <rect x="150" y="200" width="340" height="280" rx="24" fill="#C9CDD3"/>
+  <path d="M150 224 a24 24 0 0 1 24 -24 h292 a24 24 0 0 1 24 24 v56 h-340 z" fill="#9EA3AB"/>
+  <rect x="284" y="200" width="72" height="120" fill="#8A8F98"/>
+</svg>

@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { addToCart } from "@/modules/cart/application/add-to-cart";
 import { getCart } from "@/modules/cart/application/get-cart";
+import { CartRejectedError } from "@/modules/cart/application/ports";
 import { removeLine } from "@/modules/cart/application/remove-line";
 import { updateLineQuantity } from "@/modules/cart/application/update-line-quantity";
 import type { CartLine } from "@/modules/cart/domain/cart";
@@ -24,6 +25,7 @@ import {
   CART_FAILURE_MESSAGE,
   INVALID_PRODUCT_MESSAGE,
   INVALID_QUANTITY_MESSAGE,
+  REJECTED_MESSAGES,
   removedMessage,
   updatedMessage,
   updateErrorMessage,
@@ -57,6 +59,10 @@ export async function readCartAction(): Promise<CartLine[]> {
 }
 
 function failed(error: unknown): CartActionResult {
+  if (error instanceof CartRejectedError) {
+    refresh();
+    return { ok: false, message: REJECTED_MESSAGES[error.reason] };
+  }
   console.error("Cart action failed", error);
   return { ok: false, message: CART_FAILURE_MESSAGE };
 }

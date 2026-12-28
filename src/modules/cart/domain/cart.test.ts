@@ -12,6 +12,7 @@ import {
 import {
   addLine,
   type Cart,
+  cartIdSchema,
   cartSchema,
   clearLines,
   deleteLine,
@@ -58,7 +59,7 @@ describe("emptyCart", () => {
     expect(emptyCart(CART_ID)).toEqual({ id: CART_ID, lines: [] });
   });
 
-  it("throws for an id that is not a UUID", () => {
+  it("throws for an id that is not a cart id", () => {
     expect(() => emptyCart("cart-1")).toThrow();
   });
 });
@@ -244,17 +245,33 @@ describe("cartSchema", () => {
     ["a zero quantity", aCart([aLine({ quantity: 0 })])],
     ["a fractional price", aCart([aLine({ unitPrice: 189.9 })])],
     ["the same SKU twice", aCart([aLine(), aLine({ quantity: 2 })])],
-    ["an id that is not a UUID", aCart([], "cart-1")],
-    [
-      "an unavailable line",
-      aCart([
-        {
-          ...aLine(),
-          availability: { status: "unavailable" },
-        } as unknown as Cart["lines"][number],
-      ]),
-    ],
+    ["an id that is not a cart id", aCart([], "cart-1")],
   ])("rejects %s", (_case, cart) => {
     expect(cartSchema.safeParse(cart).success).toBe(false);
+  });
+});
+
+describe("a line that sold out in the cart", () => {
+  it("stays valid, so the cart can show it", () => {
+    const line = aLine({ availability: { status: "unavailable" } });
+
+    expect(cartSchema.safeParse(aCart([line])).success).toBe(true);
+  });
+});
+
+describe("cartIdSchema", () => {
+  it.each([CART_ID, "cart_01M84SEGMDYJDYHWH6Z2N2XWNS"])("accepts %s", (id) => {
+    expect(cartIdSchema.safeParse(id).success).toBe(true);
+  });
+
+  it.each([
+    "",
+    "cart_",
+    "cart_../../admin",
+    "cart_1?x=1",
+    "order_01M84SEGMD",
+    `cart_${"A".repeat(80)}`,
+  ])("refuses %j", (id) => {
+    expect(cartIdSchema.safeParse(id).success).toBe(false);
   });
 });
