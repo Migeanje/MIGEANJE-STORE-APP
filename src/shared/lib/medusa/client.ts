@@ -14,10 +14,23 @@ type GetOptions<Schema extends z.ZodType> = {
   revalidateSeconds?: number;
 };
 
+type ChangeOptions<Schema extends z.ZodType> = {
+  schema: Schema;
+};
+
+/** Changes are never cached. */
 export type MedusaClient = {
   get<Schema extends z.ZodType>(
     path: string,
     options: GetOptions<Schema>,
+  ): Promise<z.infer<Schema>>;
+  post<Schema extends z.ZodType>(
+    path: string,
+    options: ChangeOptions<Schema> & { body: object },
+  ): Promise<z.infer<Schema>>;
+  delete<Schema extends z.ZodType>(
+    path: string,
+    options: ChangeOptions<Schema>,
   ): Promise<z.infer<Schema>>;
 };
 
@@ -92,36 +105,58 @@ export function createMedusaClient(
   // Looked up per call: Next.js patches the global `fetch`.
   fetchImpl: typeof fetch = (input, init) => fetch(input, init),
 ): MedusaClient {
+  async function send<Schema extends z.ZodType>(
+    route: string,
+    url: URL,
+    schema: Schema,
+    { headers, ...init }: RequestInit,
+  ): Promise<z.infer<Schema>> {
+    let response: Response;
+    try {
+      response = await fetchImpl(url, {
+        ...init,
+        headers: {
+          accept: "application/json",
+          "x-publishable-api-key": config.publishableKey,
+          ...headers,
+        },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+    } catch (error) {
+      throw new MedusaUnavailableError(route, error);
+    }
+    if (!response.ok) throw await requestError(route, response);
+
+    const parsed = schema.safeParse(await response.json().catch(() => null));
+    if (!parsed.success) {
+      throw new Error(
+        `Unexpected answer from Medusa ${route}:\n${z.prettifyError(parsed.error)}`,
+      );
+    }
+    return parsed.data;
+  }
+
   return {
-    async get(path, { schema, query, revalidateSeconds }) {
-      const route = `GET ${path}`;
-      const caching: RequestInit =
+    get: (path, { schema, query, revalidateSeconds }) =>
+      send(
+        `GET ${path}`,
+        buildUrl(config.backendUrl, path, query),
+        schema,
         revalidateSeconds === undefined
           ? { cache: "no-store" }
-          : { next: { revalidate: revalidateSeconds } };
-
-      let response: Response;
-      try {
-        response = await fetchImpl(buildUrl(config.backendUrl, path, query), {
-          headers: {
-            accept: "application/json",
-            "x-publishable-api-key": config.publishableKey,
-          },
-          signal: AbortSignal.timeout(TIMEOUT_MS),
-          ...caching,
-        });
-      } catch (error) {
-        throw new MedusaUnavailableError(route, error);
-      }
-      if (!response.ok) throw await requestError(route, response);
-
-      const parsed = schema.safeParse(await response.json().catch(() => null));
-      if (!parsed.success) {
-        throw new Error(
-          `Unexpected answer from Medusa ${route}:\n${z.prettifyError(parsed.error)}`,
-        );
-      }
-      return parsed.data;
-    },
+          : { next: { revalidate: revalidateSeconds } },
+      ),
+    post: (path, { schema, body }) =>
+      send(`POST ${path}`, buildUrl(config.backendUrl, path), schema, {
+        method: "POST",
+        body: JSON.stringify(body),
+        headers: { "content-type": "application/json" },
+        cache: "no-store",
+      }),
+    delete: (path, { schema }) =>
+      send(`DELETE ${path}`, buildUrl(config.backendUrl, path), schema, {
+        method: "DELETE",
+        cache: "no-store",
+      }),
   };
 }
