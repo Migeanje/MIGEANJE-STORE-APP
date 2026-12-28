@@ -19,12 +19,16 @@ import { logInHref } from "./account-paths";
  * a page that renders per request anyway.
  */
 export const loadSignedInAccount = cache(
-  async (): Promise<CustomerAccount | null> =>
-    getSignedInAccount(
+  async (): Promise<CustomerAccount | null> => {
+    const token = await readSessionToken();
+    // A guest has no session: nothing to ask the backend.
+    if (!token) return null;
+    return getSignedInAccount(
       { accounts: getCustomerAccounts(), sessions: getSessionStore() },
-      await readSessionToken(),
+      token,
       new Date(),
-    ),
+    );
+  },
 );
 
 /**

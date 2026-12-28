@@ -40,9 +40,19 @@ async function cartLines() {
 }
 
 describe("readCartAction", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   beforeEach(() => {
     jar.clear();
     setCookie.mockClear();
+  });
+
+  it("answers no lines without a cookie, before building an adapter", async () => {
+    vi.stubEnv("DATA_SOURCE", "none");
+
+    expect(await readCartAction()).toEqual([]);
   });
 
   it("answers the lines of this browser's cart, without writing any cookie", async () => {

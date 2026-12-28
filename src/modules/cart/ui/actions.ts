@@ -51,7 +51,8 @@ import {
  * navigation or change). Read-only: it never creates a cart or a cookie.
  */
 export async function readCartAction(): Promise<CartLine[]> {
-  const cart = await getCart(getCartRepository(), await readCartId());
+  const id = await readCartId();
+  const cart = id ? await getCart(getCartRepository(), id) : null;
   return cart?.lines ?? [];
 }
 
