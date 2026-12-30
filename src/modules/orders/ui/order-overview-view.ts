@@ -1,8 +1,5 @@
 import { TAX_NOTE } from "@/modules/checkout/ui/checkout-copy";
-import type {
-  OrderOverview,
-  OverviewStatus,
-} from "@/modules/orders/domain/order-overview";
+import type { OrderOverview } from "@/modules/orders/domain/order-overview";
 import { formatPEN } from "@/shared/lib/money";
 import type { OrderSummaryProps } from "@/shared/ui/organisms/order-summary";
 import type { OrderConfirmationProps } from "@/shared/ui/templates/order-confirmation";
@@ -12,6 +9,9 @@ import {
   ENDED_ORDER_LABELS,
   ORDER_STATUS_DESCRIPTIONS,
   ORDER_STATUS_LABELS,
+  OVERVIEW_BACKORDER_NOTE,
+  OVERVIEW_IMPORT_NOTE,
+  OVERVIEW_IMPORT_STEPS,
   OVERVIEW_NEXT_STEPS,
 } from "./order-copy";
 import { orderTrackingHref } from "./order-paths";
@@ -70,22 +70,28 @@ export function overviewTrackingView(order: OrderOverview): TrackedOrder {
     status: LABELS[order.status],
     placedOn: orderPlacedOn(order),
     steps: steps(order),
+    importNote:
+      order.status === "en_importacion" ? OVERVIEW_IMPORT_NOTE : undefined,
     refunds:
       order.refunds.length > 0 ? order.refunds.map(refundText) : undefined,
     summary: summary(order),
   };
 }
 
-const JUST_PAID: readonly OverviewStatus[] = ["pagado", "en_importacion"];
+/** Only for an order that has not started its way yet. */
+function nextSteps({ status }: OrderOverview): string[] | undefined {
+  if (status === "en_importacion") return OVERVIEW_IMPORT_STEPS;
+  return status === "pagado" ? OVERVIEW_NEXT_STEPS : undefined;
+}
 
 export function overviewConfirmationView(
   order: OrderOverview,
 ): OrderConfirmationProps {
   return {
     orderNumber: order.number,
-    nextSteps: JUST_PAID.includes(order.status)
-      ? OVERVIEW_NEXT_STEPS
-      : undefined,
+    backorderNote:
+      order.status === "en_importacion" ? OVERVIEW_BACKORDER_NOTE : undefined,
+    nextSteps: nextSteps(order),
     summary: summary(order),
     trackingHref: orderTrackingHref(order.number),
     continueHref: "/",

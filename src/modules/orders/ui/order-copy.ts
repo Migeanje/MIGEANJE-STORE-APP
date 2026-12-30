@@ -44,6 +44,25 @@ export const OVERVIEW_NEXT_STEPS = [
   "Recibes tu pedido en la dirección de entrega; ten a mano tu documento.",
 ];
 
+/** The same for an order with products still to import. */
+export const OVERVIEW_IMPORT_STEPS = [
+  "Confirmamos tu pago y pedimos tus productos en importación.",
+  "Cuando lleguen, preparamos tu pedido completo.",
+  "Sigue el estado de tu pedido cuando quieras con tu número.",
+  "Recibes tu pedido en la dirección de entrega; ten a mano tu documento.",
+];
+
+export const OVERVIEW_IMPORT_NOTE = {
+  title: "Tu pedido está en importación",
+  paragraphs: [
+    "Pedimos tus productos al proveedor especialmente para ti apenas confirmamos tu pago.",
+    "Cuando lleguen, preparamos tu pedido completo y lo enviamos. Aquí puedes ver en qué va.",
+  ],
+};
+
+export const OVERVIEW_BACKORDER_NOTE =
+  "Tu pedido incluye productos en importación: los pedimos al proveedor apenas confirmamos tu pago y te lo enviamos completo cuando todo esté disponible.";
+
 /** What "En importación" means, while an order is importing. */
 export function importNote(leadTimeDays: { min: number; max: number }) {
   return {

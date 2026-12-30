@@ -90,12 +90,18 @@ export function OrderConfirmation({
 
       <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start">
         <div className="flex flex-col gap-6">
-          {delivery ? (
+          {delivery || backorderNote ? (
             <Panel title="Entrega">
-              <Text className="font-medium text-pretty">{delivery.title}</Text>
-              <Text size="body-sm" tone="muted" mono>
-                {delivery.detail}
-              </Text>
+              {delivery ? (
+                <>
+                  <Text className="font-medium text-pretty">
+                    {delivery.title}
+                  </Text>
+                  <Text size="body-sm" tone="muted" mono>
+                    {delivery.detail}
+                  </Text>
+                </>
+              ) : null}
               {backorderNote ? (
                 <Text size="body-sm" className="text-pretty">
                   {backorderNote}

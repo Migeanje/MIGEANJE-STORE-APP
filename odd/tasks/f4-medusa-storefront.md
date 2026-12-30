@@ -29,7 +29,7 @@ Delivery: one slice at a time, branch from `main` → PR → the owner merges wi
 - [x] T7b (S6) Payment with simulated Culqi: token in the browser, session, complete, pending notice, 3DS. High risk (money): reviewed and verified. Route: inline. Branch `feat/f4-payment-medusa`.
 - [x] T8 (S7) Orders, confirmation, tracking. Route: inline. Branch `feat/f4-orders-medusa`.
 - [x] T9a (S8) Libro de Reclamaciones. Route: inline. Branch `feat/f4-complaints-medusa`.
-- [ ] T9b (S8) "En importación". BLOCKED: F3c (its branch `feat/f3c-procurement-sell`).
+- [x] T9b (S8) "En importación". Route: inline. Branch `feat/f4-backorder-medusa`.
 
 ## Log
 
@@ -95,3 +95,8 @@ Delivery: one slice at a time, branch from `main` → PR → the owner merges wi
 - L60 (2026-12-28). T9a checked live against API main @ 77237c1: Hoja filed with its constancia, refresh, a stranger sees nothing, the form without JavaScript, the same submission with another text (explained, new id). Found and fixed test-first: with the connection cut, the page showed the error boundary, lost what was typed and would have filed a second Hoja; now sending again opened the same 000000003-2026. The owner's development book keeps 000000001 to 000000003-2026, marked as tests: sheets are never deleted.
 - L61. The provider prints "Por definir" until the business identity is set, in the API (`BUSINESS_*`) and in `shared/config/business.ts`.
 - L62 (2026-12-28). T9a reviewed (owner's consent, lineage review-3c67592ac10eae67: risk, resilience, reliability): approved, 2 advisory findings. Fixed test-first: the mock book ignored the submission id and filed a repeated Hoja twice. Left as it is: the storefront logs nothing when the API could not send the copy, because the API alerts the owner itself and the constancia says it.
+- L63 (2026-12-28). T9a merged by the owner with squash: PR #9, main c234b5d. API main is ad50df7 (its PR #24: selling on order).
+- L64. T9b: the catalog, cart and checkout already read `backorder`. Written test-first (4 RED): the confirmation and the status of an order in `en_importacion` explain the import, without a date or an email the API does not give. Live check pending: the owner's database has no demo supplier nor offers (the API's seed-check says so), so every backorder variant still reads "Agotado".
+- L65 (2026-12-28). T9b checked live against API main @ ad50df7 and the simulator: 4 products of two categories read "En importación · llega en 15–20 días", at most 2 units, "Entrega en 16–22 días hábiles" in the checkout, paid as MG-2026-000019, confirmation and status "En importación". The purchase, its reception and "preparando" belong to F3c's next slice.
+- L66. With the API down, a cached catalog keeps showing its last answer without a warning; only the server log tells.
+- L67. Copy to settle before launch: product, cart and checkout say "te avisamos en cada paso" and the API sends no order email (#887). API PR #24 warns: do not sell on order in production before its next slice.
